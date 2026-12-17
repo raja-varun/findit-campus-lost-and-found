@@ -1,13 +1,13 @@
 # Code0 use in the FindIt assessment
 
-**The project owner deferred Code0.** Codex is the development tool for WP-02. The activities below are the original plan, and none has a completed Code0 deliverable.
+**The project owner deferred Code0.** OpenAI Codex was used directly in the FindIt workspace for initialization, implementation, testing, and qualification. The README documents that work under [AI-assisted development](README.md#ai-assisted-development). The activities below are the original plan, and none has a completed Code0 deliverable.
 
 ## Observed setup and attempted review
 
 - The locally installed extension manifest identified `frigga.code0` version `2.3.4`.
 - An attempted FindIt architecture review was visible in the CodeZero panel. The panel showed an authentication failure with HTTP `401`. No usable review findings were available to verify or apply.
 - The official standalone Codex CLI was installed via npm at the owner's request. `codex --version` reported `0.178.0`, `codex login status` reported a ChatGPT sign-in, and Codex appeared as an available provider in CodeZero. These checks verified setup only.
-- The owner later reported persistent authentication and Windows sandbox compatibility errors and deferred Code0 integration. WP-02 development and verification used Codex outside CodeZero.
+- The owner later reported persistent authentication and Windows sandbox compatibility errors and deferred Code0 integration. Development and verification continued using Codex outside CodeZero.
 
 ## Planned activities
 
