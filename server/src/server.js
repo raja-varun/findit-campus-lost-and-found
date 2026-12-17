@@ -1,9 +1,11 @@
 import { createApp } from './app.js';
-import { connectDatabase, disconnectDatabase, isDatabaseReady } from './config/database.js';
+import {
+  connectDatabase, disconnectDatabase, initializeAuthIndexes, isDatabaseConnected, isDatabaseReady,
+} from './config/database.js';
 import { readConfig } from './config/env.js';
 
 async function start() {
-  const { host, port, mongoUri } = readConfig();
+  const { host, port, mongoUri, trustedOrigin, secureCookies } = readConfig();
   if (mongoUri) {
     try {
       await connectDatabase(mongoUri);
@@ -13,11 +15,17 @@ async function start() {
         { cause: error },
       );
     }
+    try {
+      await initializeAuthIndexes();
+    } catch (error) {
+      throw new Error(`Could not prepare authentication indexes (${error.name}).`, { cause: error });
+    }
   } else {
     console.info('MongoDB is unconfigured. API readiness will return 503.');
   }
 
-  const server = createApp({ isDatabaseReady }).listen(port, host, () => {
+  const app = createApp({ isDatabaseConnected, isDatabaseReady, trustedOrigin, secureCookies });
+  const server = app.listen(port, host, () => {
     console.info(`FindIt API listening at http://${host}:${port}`);
   });
 
@@ -37,7 +45,8 @@ async function start() {
   process.once('SIGTERM', stop);
 }
 
-start().catch((error) => {
+start().catch(async (error) => {
   console.error(error.message);
   process.exitCode = 1;
+  await disconnectDatabase();
 });

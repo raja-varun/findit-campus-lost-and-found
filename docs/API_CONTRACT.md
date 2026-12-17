@@ -1,6 +1,6 @@
 # REST API contract
 
-Routes use `/api/v1`. `GET /health` and `GET /ready` are implemented in WP-01. The remaining routes describe the planned API.
+Routes use `/api/v1`. Health, readiness and authentication are implemented. Reports, images, matching, claims and moderation describe planned work.
 
 ## Requests and responses
 
@@ -26,10 +26,17 @@ Routes use `/api/v1`. `GET /health` and `GET /ready` are implemented in WP-01. T
 | --- | --- | --- |
 | `GET /health` | Public | `200` with `{ "data": { "status": "ok" } }`. |
 | `GET /ready` | Public | `200` with `{ "data": { "status": "ready" } }` after successful MongoDB ping, or `503 DATABASE_UNAVAILABLE`. |
-| `POST /auth/register` | Public | Accepts `displayName` (2–80), valid `email` (up to 254) and `password` (12–128 characters). Creates a regular user and returns the private account representation. |
-| `POST /auth/login` | Public | Accepts `email` and `password`. Sets the session cookie and returns the private account representation. Use the same error for nonexistent accounts and wrong credentials. |
-| `POST /auth/logout` | Same-origin session if present | Invalidates the current session and clears the cookie. Returns `204`, including when no valid session exists. |
+| `POST /auth/register` | Public, same origin | Accepts `displayName` (2–80), valid `email` (up to 254) and `password` (12–128 characters). Creates a regular user and returns the private account representation with `201`. Sign in separately to create a session. An existing normalized email returns `409 CONFLICT`. |
+| `POST /auth/login` | Public, same origin | Accepts `email` and `password`. Rotates the supplied session, sets the new session cookie and returns the private account representation. Wrong passwords and nonexistent accounts use the same `401 INVALID_CREDENTIALS` response. |
+| `POST /auth/logout` | Same origin | Use an empty body. Revokes the current session and clears the cookie. Returns `204`, including when no valid session exists. |
 | `GET /auth/me` | Signed in | Returns `id`, `displayName`, `email` and `role` for the caller. |
+| `GET /auth/admin-check` | Admin | Tests the current user's admin permission with `204` for admins, `401` for missing or invalid sessions, and `403` for regular users. |
+
+Email addresses are trimmed and lowercased. Passwords preserve their original characters and whitespace. Registration rejects whitespace-only passwords and additional fields such as `role`. Account responses contain exactly `id`, `displayName`, `email` and `role`. Auth responses include `Cache-Control: no-store`.
+
+For the three authentication `POST` routes, the browser's `Origin` must equal `APP_ORIGIN`. When `Origin` is absent, the server can use an absolute `Referer` with the same origin. Requests from another origin, requests without either header and requests marked cross-site return `403`. For manual API tests, send an `Origin` header matching `APP_ORIGIN`. Registration and login accept JSON bodies up to 16 KiB. Registration is limited to 10 attempts and login to 20 attempts per IP per 15 minutes. Blocked requests return `429` with `Retry-After`.
+
+The session cookie lasts up to 24 hours from login. It is host-only, `HttpOnly` and `SameSite=Lax`. HTTPS origins use the `Secure` `__Host-findit_session` cookie. Loopback HTTP development uses `findit_session`.
 
 ## Reports, images and matching
 

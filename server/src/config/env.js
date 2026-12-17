@@ -10,5 +10,17 @@ export function readConfig(env = process.env) {
     throw new Error('MONGODB_URI must use a MongoDB URI scheme.');
   }
 
-  return { host: env.HOST?.trim() || '127.0.0.1', port, mongoUri };
+  const host = env.HOST?.trim() || '127.0.0.1';
+  const trustedOrigin = env.APP_ORIGIN?.trim() || 'http://127.0.0.1:5173';
+  const origin = URL.parse(trustedOrigin);
+  if (!origin || origin.origin !== trustedOrigin || !['http:', 'https:'].includes(origin.protocol)) {
+    throw new Error('APP_ORIGIN must be an HTTP(S) origin with no path, trailing slash, or credentials.');
+  }
+  const secureCookies = origin.protocol === 'https:';
+  const loopback = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  if (!secureCookies && (env.NODE_ENV === 'production' || !loopback.has(host) || !loopback.has(origin.hostname))) {
+    throw new Error('Authentication requires an HTTPS APP_ORIGIN outside local loopback development.');
+  }
+
+  return { host, port, mongoUri, trustedOrigin, secureCookies };
 }

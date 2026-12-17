@@ -1,10 +1,13 @@
 # Code0 use in the FindIt assessment
 
-The activities below are planned. The extension manifest was found locally, and the first prompt is ready for manual entry. The activity log remains empty until an interaction is performed through `frigga.code0` in VS Code.
+**The project owner deferred Code0.** Codex is the development tool for WP-02. The activities below are the original plan, and none has a completed Code0 deliverable.
 
-## Setup
+## Observed setup and attempted review
 
-Open `C:\Projectssss\FindIt` in VS Code. Open CodeZero AI IDE from the Activity Bar and sign in if prompted. Use the coding agent configured through CodeZero. Add only FindIt when repository context is needed and wait for indexing. The repository has an unborn `main` branch. If CodeZero requires an indexed commit for its repository view, create a local baseline after reviewing the files staged for commit. See the [Frigga setup guide](https://www.frigga.cloud/docs/code0/install-and-connect).
+- The locally installed extension manifest identified `frigga.code0` version `2.3.4`.
+- An attempted FindIt architecture review was visible in the CodeZero panel. The panel showed an authentication failure with HTTP `401`. No usable review findings were available to verify or apply.
+- The official standalone Codex CLI was installed via npm at the owner's request. `codex --version` reported `0.178.0`, `codex login status` reported a ChatGPT sign-in, and Codex appeared as an available provider in CodeZero. These checks verified setup only.
+- The owner later reported persistent authentication and Windows sandbox compatibility errors and deferred Code0 integration. WP-02 development and verification used Codex outside CodeZero.
 
 ## Planned activities
 
@@ -16,7 +19,7 @@ Open `C:\Projectssss\FindIt` in VS Code. Open CodeZero AI IDE from the Activity 
 | 4 | WP-04 | Review match scoring and claim transitions for edge cases and concurrent decisions. | Scoring examples, invariant checks, accepted changes and test output. |
 | 5 | WP-05 | Review dashboard and moderation accessibility, private data boundaries and assessment readiness. | Reproduction steps for confirmed issues, fixes and actual verification output. |
 
-## First prompt to enter in Code0
+## Original recommended first prompt
 
 ```text
 Review FindIt's WP-01 foundation in this VS Code workspace. Read
@@ -31,6 +34,6 @@ concrete correction and a test case for each confirmed issue. Review only.
 Leave files unchanged and leave WP-02 implementation pending approval.
 ```
 
-## Activity log
+## Activity record
 
-Add a dated entry after each actual interaction. Include the activity number, extension version, prompt, a short summary of the actual response, adopted or declined changes with reasons, verification commands and observed results, and any real evidence reference required by the assessment. Keep credentials, student data and private claim evidence out of the log and any captures.
+Activity 1 was attempted and blocked. No findings, accepted changes, or verification can be attributed to Code0. Activities 2–5 were deferred before execution. Keep credentials, student data and private claim evidence out of any future activity records.

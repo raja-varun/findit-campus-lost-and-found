@@ -41,3 +41,60 @@ p { margin-block: 1rem; }
   border-radius: 0.5rem;
   background: #e7efe7;
 }
+
+.account {
+  margin-block-start: 1.5rem;
+  max-width: 27rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  background: #fff;
+  border: 1px solid #9bb3a5;
+  border-radius: 0.75rem;
+}
+
+.account h2 { margin: 0 0 1rem; }
+.account p { overflow-wrap: anywhere; }
+.account-notice:empty, .account-error:empty { margin: 0; }
+.account-error { color: #912a28; }
+
+.account fieldset {
+  display: grid;
+  gap: 0.875rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.account label { display: grid; gap: 0.25rem; font-weight: 600; }
+.account input, .account button { font: inherit; }
+
+.account input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.625rem;
+  border: 1px solid #637b70;
+  border-radius: 0.375rem;
+}
+
+.account button {
+  min-height: 44px;
+  justify-self: start;
+  padding: 0.55rem 1rem;
+  border: 1px solid #183c33;
+  border-radius: 0.375rem;
+  background: #183c33;
+  color: #fff;
+  cursor: pointer;
+}
+
+.account .mode-button {
+  margin-block-start: 0.5rem;
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #183c33;
+  text-decoration: underline;
+}
+
+.account button:disabled { opacity: 0.65; cursor: wait; }
+.account :focus-visible { outline: 3px solid #296d58; outline-offset: 3px; }

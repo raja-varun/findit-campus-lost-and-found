@@ -9,6 +9,7 @@
     "dev": "concurrently --kill-others --names api,web \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "npm run dev --workspace @findit/client",
     "dev:server": "npm run dev --workspace @findit/server",
+    "db:local": "node server/scripts/start-local-mongo.js",
     "start": "npm run start --workspace @findit/server",
     "build": "npm run build --workspace @findit/client",
     "lint": "eslint .",

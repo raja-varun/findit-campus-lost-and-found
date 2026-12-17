@@ -1,15 +1,27 @@
 import mongoose from 'mongoose';
+import { Session } from '../models/session.js';
+import { User } from '../models/user.js';
 
 export async function connectDatabase(uri) {
   await mongoose.connect(uri, {
     autoIndex: false,
     autoCreate: false,
+    bufferCommands: false,
     serverSelectionTimeoutMS: 3000,
+    socketTimeoutMS: 10_000,
   });
 }
 
+export function initializeAuthIndexes() {
+  return Promise.all([User.createIndexes(), Session.createIndexes()]);
+}
+
+export function isDatabaseConnected() {
+  return mongoose.connection.readyState === 1;
+}
+
 export async function isDatabaseReady() {
-  if (mongoose.connection.readyState !== 1) return false;
+  if (!isDatabaseConnected()) return false;
 
   try {
     await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 1000 });

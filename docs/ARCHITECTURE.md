@@ -3,18 +3,25 @@
 ## Application boundaries
 
 - `client/` is the React and Vite workspace. It uses relative `/api/v1` requests. Vite proxies them to Express in development. A hosted setup should route static assets and API traffic through one origin.
-- `server/src/app.js` creates the Express app without binding a port. `server/src/server.js` handles environment configuration, the Mongoose connection and HTTP startup. `server/src/models/` contains the three Mongoose models. Feature routes, services and authorization middleware will be added with their work packages.
+- `server/src/app.js` creates the Express app without binding a port. `server/src/server.js` handles environment configuration, the Mongoose connection, authentication indexes and HTTP startup. `server/src/auth/` owns account routes, credential validation, password hashing and session middleware. `server/src/models/` contains the Mongoose models.
 - Validate requests at the HTTP boundary with explicit field allowlists and strict types. Mongoose provides a second layer of document validation. Build explicit response objects for every audience. Avoid serializing documents directly, including those created in the same request.
 - Keep protected operations in services that scope database queries to the caller and the resource state. Use fixed query shapes and allowlisted filter values. Model relationship and lifecycle checks also apply to conditional updates because Mongoose document hooks require document validation.
-- MongoDB stores metadata and relationships. Database startup disables automatic collection and index creation. Add and run a reviewed index setup step before feature traffic depends on uniqueness or query indexes.
+- MongoDB stores metadata and relationships. Database startup disables Mongoose automatic index creation and explicitly creates the user and session indexes before accepting traffic. The item and claim indexes will be initialized with their features.
 
 ## Identity and data
 
-WP-02 will use a salted, costed password hash and an opaque, randomly generated session cookie with the token digest and expiry kept in a server-side session collection. Check expiry on every request and use a TTL index for cleanup. Rotate sessions on login and revoke the current session on logout. Use `HttpOnly`, `SameSite=Lax` and `Secure` under HTTPS. Require same-origin checks for browser mutations and apply rate limits to authentication. Resolve user role server-side. Provision admin accounts by an operator outside public registration.
+Passwords use asynchronous scrypt with a random 16-byte salt, a 64-byte derived key and the parameters `N=32768`, `r=8`, `p=3`. Login compares derived keys in constant time and runs the same derivation for an unknown account. MongoDB enforces email uniqueness for both sequential and concurrent registration. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+Login sends an opaque, randomly generated 32-byte session token in an `HttpOnly`, `SameSite=Lax` cookie. MongoDB stores its SHA-256 digest and a 24-hour absolute expiry. The application checks expiry on each request, independent of when the TTL index removes old rows. Login replaces the session supplied by the browser. Logout deletes the current session. Each request loads the user's current role from MongoDB. Admin accounts require operator provisioning outside public registration. [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+Browser auth mutations require the configured `APP_ORIGIN` using either `Origin` or the `Referer` fallback. Cross-site requests are rejected and CORS is left disabled. The API requires an HTTPS origin in production and enables a `Secure` cookie with the `__Host-` prefix. Plain HTTP is limited to loopback development. Keep the client and API on the same public origin. [OWASP CSRF origin verification](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+Authentication rate limits are per source IP and stored in one API process. They reset on restart. Express uses the socket address, so an upstream proxy can group requests under its address. A multi-instance or proxied deployment needs shared rate-limit storage and explicit trusted-proxy configuration. The assessment currently has no email verification, password reset, MFA or global session revocation.
 
 | Model | Stored fields and invariants |
 | --- | --- |
 | `User` | Display name, normalized unique email, password hash, role and timestamps. The default role is `user`. Password hashes are excluded from default reads. |
+| `Session` | Unique token digest, user reference, expiry and timestamps. A TTL index removes expired documents and the API always checks expiry before authorizing. |
 | `Item` | Reporter, immutable report kind, title, description, category, reported location, occurrence date, recovery status, visibility, optional image metadata, accepted claim and timestamps. Internal fields include a claim revision counter and the latest moderation action details. Indexes support reporter, public listing and rule-based candidate queries. |
 | `Claim` | Found item reference, claimant, private evidence, status, reviewer, decision time, optional private review note and timestamps. Partial unique indexes enforce one active claim per claimant and item and one accepted claim per item. |
 

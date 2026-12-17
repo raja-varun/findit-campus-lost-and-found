@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AuthPanel } from './AuthPanel.jsx';
 
 export function App() {
   const [apiStatus, setApiStatus] = useState('Checking connection…');
@@ -40,6 +41,7 @@ export function App() {
           <p>FindIt is being built to help students return lost belongings on campus.</p>
           <p className="status" role="status"><strong>API</strong> {apiStatus}</p>
         </section>
+        <AuthPanel />
       </main>
     </>
   );

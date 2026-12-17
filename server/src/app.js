@@ -1,6 +1,13 @@
 import express from 'express';
+import { createAuthRouter } from './auth/routes.js';
+import { ApiError, databaseUnavailable, handleApiError } from './http/errors.js';
 
-export function createApp({ isDatabaseReady = () => false } = {}) {
+export function createApp({
+  isDatabaseReady = () => false,
+  isDatabaseConnected = () => false,
+  trustedOrigin = 'http://127.0.0.1:5173',
+  secureCookies = false,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -14,21 +21,15 @@ export function createApp({ isDatabaseReady = () => false } = {}) {
       response.json({ data: { status: 'ready' } });
       return;
     }
-    response.status(503).json({
-      error: { code: 'DATABASE_UNAVAILABLE', message: 'Database is unavailable.' },
-    });
+    throw databaseUnavailable();
   });
 
-  app.use((_request, response) => {
-    response.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
-  });
+  app.use('/api/v1/auth', createAuthRouter({ trustedOrigin, secureCookies, isDatabaseConnected }));
 
-  app.use((error, _request, response, next) => {
-    if (response.headersSent) return next(error);
-    response.status(500).json({
-      error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' },
-    });
+  app.use(() => {
+    throw new ApiError(404, 'NOT_FOUND', 'Route not found.');
   });
+  app.use(handleApiError);
 
   return app;
 }
