@@ -1,6 +1,6 @@
 # FindIt
 
-FindIt is a campus lost and found portal for a MERN technical assessment. The current release includes account registration, sign-in, sign-out and session-aware account access. The item, claims and moderation flows are defined in the API contract for future work.
+FindIt is a campus lost and found portal for a MERN technical assessment. Anyone can browse and filter public reports. Signed-in users can report lost or found items, add one photo, and manage their submissions under **My reports**. Matching, ownership claims, and moderation are planned for later work packages.
 
 ## Run locally
 
@@ -22,16 +22,17 @@ if (-not (Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
 npm.cmd run dev
 ```
 
-Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORIGIN`. Create an account, then sign in. Vite forwards `/api` to Express. [API readiness](http://127.0.0.1:4000/api/v1/ready) returns `200` when MongoDB responds and `503` without a database connection. When a database URI is configured, the API checks connectivity and creates the required authentication indexes before listening. Keep credentials in ignored environment files or process environment variables.
+Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORIGIN`. Sign in to report an item. Vite forwards `/api` to Express. [API readiness](http://127.0.0.1:4000/api/v1/ready) returns `200` when MongoDB responds and `503` without a database connection. When a database URI is configured, the API checks connectivity and builds the authentication and report indexes before listening. Keep credentials in ignored environment files or process environment variables.
 
 | Variable | Purpose |
 | --- | --- |
 | `HOST`, `PORT` | Express bind address and port. Defaults to `127.0.0.1:4000`. |
 | `APP_ORIGIN` | Exact browser origin, without a slash or path. Defaults to `http://127.0.0.1:5173`. Use HTTPS in production. |
-| `MONGODB_URI` | MongoDB connection URI. The example points to the localhost replica set. With an empty value, only the API shell runs and authentication returns `503`. |
+| `MONGODB_URI` | MongoDB connection URI. The example uses the local replica set. With an empty value, liveness works and database-backed routes return `503`. |
 | `MONGOD_PATH` | Optional path to `mongod.exe` for the launcher and integration tests. Set in the shell before running them. |
 | `MONGO_LOCAL_PORT` | Optional database launcher port, default `27018`. Update the API URI if you change it. |
 | `API_PROXY_TARGET` | Optional `client/.env` override for Vite. Match the API address if you change `PORT`. |
+| `FINDIT_BROWSER` | Optional installed Chromium channel for `npm run test:browser`. Defaults to `msedge`. Use `chrome` for Google Chrome. |
 
 ## Root commands
 
@@ -43,10 +44,14 @@ Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORI
 | `npm run db:local` | Start the persistent local single-member MongoDB replica set. |
 | `npm start` | Run Express without watch mode. |
 | `npm run lint` | Check JavaScript, JSX and configuration. |
-| `npm test` | Run HTTP, model and auth regressions. The suite launches and removes its own MongoDB replica set on a free port. |
+| `npm test` | Run the HTTP, model, authentication and report tests against disposable MongoDB replica sets. |
+| `npm run test:browser` | Exercise the React application in an installed Chromium browser through Vite, Express, and an isolated MongoDB replica set. Screenshots go to `.local/screenshots`. |
 | `npm run build` | Compile the client to `client/dist/`. |
+| `npm run uploads:cleanup` | With the API stopped and MongoDB running, remove unreferenced image files at least one hour old. |
 
 The build produces static client assets. Serve them on the same HTTPS origin as `/api` in a hosted environment. See [authentication controls and limits](docs/ARCHITECTURE.md#identity-and-data).
+
+Each report can have one JPEG, PNG or WebP image up to 5 MiB. The server decodes and re-encodes the image as WebP, then stores it in ignored `server/uploads/`. Back up that directory and the database together. The filesystem design is intended for one API server. A withdrawn report remains in **My reports** and its image is removed. Public discovery defaults to open reports. [Image storage and discovery details](docs/ARCHITECTURE.md#reports-and-discovery)
 
 ## Project documents
 

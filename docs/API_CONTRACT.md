@@ -1,6 +1,6 @@
 # REST API contract
 
-Routes use `/api/v1`. Health, readiness and authentication are implemented. Reports, images, matching, claims and moderation describe planned work.
+Routes use `/api/v1`. Health, readiness, authentication, reports and images are implemented. Matching, claims and moderation describe planned work.
 
 ## Requests and responses
 
@@ -38,24 +38,32 @@ For the three authentication `POST` routes, the browser's `Origin` must equal `A
 
 The session cookie lasts up to 24 hours from login. It is host-only, `HttpOnly` and `SameSite=Lax`. HTTPS origins use the `Secure` `__Host-findit_session` cookie. Loopback HTTP development uses `findit_session`.
 
-## Reports, images and matching
+## Reports and images
 
 | Method and path | Access | Contract |
 | --- | --- | --- |
-| `GET /items` | Public | Lists visible items. Filters are `kind`, `category`, `status`, `location`, `from`, `to` and `q`, plus paging. Defaults to `status=open`. |
-| `GET /items/:itemId` | Public | Returns a visible report. Hidden reports return `404` on public routes. |
-| `POST /items` | Signed in | Creates an `open`, `visible` report belonging to the caller. Accepts `kind`, `title`, `description`, `category`, `location` and `occurredOn`. |
-| `PATCH /items/:itemId` | Reporter | Accepts one or more of `title`, `description`, `category`, `location` and `occurredOn`. Allowed for visible, open reports with no pending claims. |
-| `GET /items/:itemId/image` | Public | Returns the image of a visible report, or `404` if either the report or image is unavailable. |
-| `PUT /items/:itemId/image` | Reporter | Accepts one `image` part, subject to the edit rules. Returns the updated item. |
-| `DELETE /items/:itemId/image` | Reporter | Removes the image under the edit rules. Returns `204` if the allowed report has no image. |
-| `GET /items/:itemId/matches` | Reporter | For a visible, open source item, returns an array of `{ item, score, signals }` in the order defined by the [matching rules](ARCHITECTURE.md#deterministic-matching). `signals` contains the positive contributors from `category`, `title`, `location` and `date`. |
-| `POST /items/:itemId/recover` | Reporter | No body. Records recovery for a visible lost report in `open` or a visible found report in `claim_accepted`. Repeating a successful request against a visible recovered item returns its current state. |
-| `GET /me/items` | Signed in | Lists only the caller's reports, including hidden ones, with `visibility` and paging. |
+| `GET /items` | Public | Lists visible, non-withdrawn reports. Filters are `kind`, `category`, `status`, `location`, `from`, `to` and `q`, plus paging. Defaults to `status=open`. |
+| `GET /items/:itemId` | Public | Returns a public report. Hidden and withdrawn reports return `404`. |
+| `POST /items` | Signed in | Creates an `open`, `visible` report for the caller. Accepts `kind`, `title`, `description`, `category`, `location` and `occurredOn`. Returns `201`, `Location`, and the reporter's response fields. |
+| `PATCH /items/:itemId` | Reporter | Accepts one or more of `title`, `description`, `category`, `location` and `occurredOn`. Applies only to open, visible, non-withdrawn reports without pending claims. |
+| `DELETE /items/:itemId` | Reporter | Withdraws a report under the edit rules and removes its image. Keeps the report in the reporter’s history. Returns `204` on success or an owner retry. |
+| `GET /items/:itemId/image` | Public | Returns the image of a public report, or `404` when the report or image is unavailable. |
+| `PUT /items/:itemId/image` | Reporter | Accepts one multipart `image` part under the edit rules. Returns the updated report. |
+| `DELETE /items/:itemId/image` | Reporter | Removes the image under the edit rules. Returns `204`, including when the report already has no image. |
+| `POST /items/:itemId/recover` | Reporter | Uses an empty body. Records recovery for a public lost report in `open` or a public found report with an accepted ownership claim. Repeating a successful request returns its current state. |
+| `GET /me/items` | Signed in | Lists the caller's own reports with paging, including hidden and withdrawn reports. |
+| `GET /me/items/:itemId` | Reporter | Returns an individual owned report, including hidden or withdrawn history. |
+| `GET /me/items/:itemId/image` | Reporter | Returns an owned report’s image, including a hidden report’s image when present. |
 
-`kind` is `lost` or `found`. Categories are `electronics`, `accessories`, `clothing`, `bags`, `documents`, `keys`, `books` and `other`. Trim report strings. Allow 3–100 characters for title, 10–1000 for description and 2–100 for location. `occurredOn`, `from` and `to` are real calendar dates in `YYYY-MM-DD` format. Date filters are inclusive and `from` must be no later than `to` when both are present. Status filters are `open`, `claim_accepted` and `recovered`. Location filter uses case-insensitive equality after trimming. `q` is a literal case-insensitive substring of title or description, 2–100 characters after trimming.
+`kind` is `lost` or `found` and becomes immutable on creation. Categories are `electronics`, `accessories`, `clothing`, `bags`, `documents`, `keys`, `books` and `other`. Trim report strings. Allow 3–100 characters for title, 10–1000 for description and 2–100 for location. `occurredOn`, `from` and `to` are real calendar dates in `YYYY-MM-DD` format. `occurredOn` must be on or before the current campus date in `Asia/Kolkata`. Date filters are inclusive and `from` must be no later than `to` when both are present. Status filters are `open`, `claim_accepted` and `recovered`. Location uses case-insensitive equality after trimming. `q` is a literal case-insensitive substring of title or description, 2–100 characters after trimming. Lists use a fixed descending creation time and ID sort. `hasMore` is false at the page cap.
 
-The public item response contains `id`, `kind`, `title`, `description`, `category`, `location`, `occurredOn`, `status`, `createdAt`, `updatedAt`, `recoveredAt` (null until recovered) and `image` (null or `{ url, alt, width, height }`). The `alt` value describes the reported item using its title. Exclude reporter identities, internal storage keys, moderation details, claim IDs and claim evidence from public item responses. Reporter responses may include `visibility`. Restrict the report image UI to showing the public image URL when visible.
+The public item response contains `id`, `kind`, `title`, `description`, `category`, `location`, `occurredOn`, `status`, `createdAt`, `updatedAt`, `recoveredAt` (null until recovered) and `image` (null or `{ url, alt, width, height }`). The `alt` value describes the reported item using its title. Reporter responses also include `visibility` and `withdrawnAt` and use the authenticated image URL. All item and image responses use `Cache-Control: no-store`. Ownership checks return `404` for a report owned by another account, including requests from admins. Mutations require a signed-in session and the same origin rules as authentication.
+
+The image upload accepts JPEG, PNG, and WebP with matching signatures and declared media types. Input and normalized output each have a 5 MiB limit. The server rejects malformed images, animated images and images larger than 4096 pixels on either side or 16 megapixels total. Responses serve normalized `image/webp` with `X-Content-Type-Options: nosniff`.
+
+## Planned matching
+
+`GET /items/:itemId/matches` will return an array of `{ item, score, signals }` for an open, visible, non-withdrawn report owned by the caller. See the [matching rules](ARCHITECTURE.md#deterministic-matching).
 
 ## Private claims and moderation
 

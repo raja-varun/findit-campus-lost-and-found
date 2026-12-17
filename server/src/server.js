@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import {
-  connectDatabase, disconnectDatabase, initializeAuthIndexes, isDatabaseConnected, isDatabaseReady,
+  connectDatabase, disconnectDatabase, initializeAuthIndexes, initializeItemIndexes, isDatabaseConnected, isDatabaseReady,
 } from './config/database.js';
 import { readConfig } from './config/env.js';
 
@@ -16,9 +16,9 @@ async function start() {
       );
     }
     try {
-      await initializeAuthIndexes();
+      await Promise.all([initializeAuthIndexes(), initializeItemIndexes()]);
     } catch (error) {
-      throw new Error(`Could not prepare authentication indexes (${error.name}).`, { cause: error });
+      throw new Error(`Could not prepare application indexes (${error.name}).`, { cause: error });
     }
   } else {
     console.info('MongoDB is unconfigured. API readiness will return 503.');

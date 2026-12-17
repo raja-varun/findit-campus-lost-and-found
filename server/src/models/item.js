@@ -5,16 +5,20 @@ const { Schema } = mongoose;
 export const ITEM_CATEGORIES = Object.freeze([
   'electronics', 'accessories', 'clothing', 'bags', 'documents', 'keys', 'books', 'other',
 ]);
+export const ITEM_KINDS = Object.freeze(['lost', 'found']);
+export const ITEM_STATUSES = Object.freeze(['open', 'claim_accepted', 'recovered']);
+export const IMAGE_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const imageSchema = new Schema({
   key: {
     type: String,
     required: true,
     select: false,
-    match: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/,
+    match: IMAGE_KEY_PATTERN,
   },
   mimeType: { type: String, enum: ['image/webp'], required: true },
-  byteLength: { type: Number, min: 1, max: 5 * 1024 * 1024, required: true, validate: Number.isInteger },
+  byteLength: { type: Number, min: 1, max: MAX_IMAGE_BYTES, required: true, validate: Number.isInteger },
   width: { type: Number, min: 1, max: 4096, required: true, validate: Number.isInteger },
   height: { type: Number, min: 1, max: 4096, required: true, validate: Number.isInteger },
 }, { _id: false, strict: 'throw' });
@@ -27,7 +31,7 @@ const moderationSchema = new Schema({
 
 const itemSchema = new Schema({
   reporter: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
-  kind: { type: String, enum: ['lost', 'found'], required: true, immutable: true },
+  kind: { type: String, enum: ITEM_KINDS, required: true, immutable: true },
   title: { type: String, trim: true, minlength: 3, maxlength: 100, required: true },
   description: { type: String, trim: true, minlength: 10, maxlength: 1000, required: true },
   category: { type: String, enum: ITEM_CATEGORIES, required: true },
@@ -40,8 +44,9 @@ const itemSchema = new Schema({
       message: 'Occurrence dates must be stored at midnight UTC.',
     },
   },
-  status: { type: String, enum: ['open', 'claim_accepted', 'recovered'], default: 'open', required: true },
+  status: { type: String, enum: ITEM_STATUSES, default: 'open', required: true },
   visibility: { type: String, enum: ['visible', 'hidden'], default: 'visible', required: true },
+  withdrawnAt: { type: Date, default: null },
   image: { type: imageSchema },
   acceptedClaim: { type: Schema.Types.ObjectId, ref: 'Claim' },
   recoveredAt: Date,
@@ -65,5 +70,6 @@ itemSchema.pre('validate', function validateRecoveryState() {
 itemSchema.index({ reporter: 1, createdAt: -1, _id: -1 });
 itemSchema.index({ visibility: 1, status: 1, createdAt: -1, _id: -1 });
 itemSchema.index({ visibility: 1, status: 1, kind: 1, category: 1, occurredOn: 1 });
+itemSchema.index({ 'image.key': 1 }, { sparse: true });
 
 export const Item = mongoose.model('Item', itemSchema);

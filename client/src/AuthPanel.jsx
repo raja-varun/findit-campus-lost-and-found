@@ -1,55 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { apiRequest, errorMessage } from './api.js';
 
-async function sendAuthRequest(path, { body, ...options } = {}) {
-  const response = await fetch(`/api/v1/auth/${path}`, {
-    ...options,
-    signal: options.signal || AbortSignal.timeout(15_000),
-    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-  });
-  if (response.status === 204) return;
-
-  const payload = await response.json();
-  if (!response.ok) {
-    const error = new Error(payload.error?.details?.[0]?.message || payload.error?.message);
-    error.status = response.status;
-    throw error;
-  }
-  return payload.data;
-}
-
-function errorMessage(error) {
-  return error.status && error.message ? error.message : 'Could not reach FindIt. Try again shortly.';
-}
-
-export function AuthPanel() {
-  const [account, setAccount] = useState(null);
+export function AuthPanel({ account, onAccount, checking, sessionError }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
-  const [pending, setPending] = useState(true);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('Checking your session…');
-
-  useEffect(() => {
-    const request = new AbortController();
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
-
-    async function restoreSession() {
-      try {
-        const user = await sendAuthRequest('me', { signal });
-        if (!request.signal.aborted) setAccount(user);
-      } catch (error) {
-        if (!request.signal.aborted && error.status !== 401) setError(errorMessage(error));
-      } finally {
-        if (!request.signal.aborted) {
-          setNotice('');
-          setPending(false);
-        }
-      }
-    }
-
-    void restoreSession();
-    return () => request.abort();
-  }, []);
+  const [notice, setNotice] = useState('');
 
   async function submit(event) {
     event.preventDefault();
@@ -59,13 +16,13 @@ export function AuthPanel() {
     setNotice('');
 
     try {
-      const user = await sendAuthRequest(mode, { method: 'POST', body: fields });
+      const { data: user } = await apiRequest(`/auth/${mode}`, { method: 'POST', body: fields });
       if (mode === 'register') {
         setEmail(user.email);
         setMode('login');
         setNotice('Account created. Sign in to continue.');
       } else {
-        setAccount(user);
+        onAccount(user);
       }
     } catch (error) {
       setError(errorMessage(error));
@@ -79,8 +36,8 @@ export function AuthPanel() {
     setError('');
     setNotice('');
     try {
-      await sendAuthRequest('logout', { method: 'POST' });
-      setAccount(null);
+      await apiRequest('/auth/logout', { method: 'POST' });
+      onAccount(null);
       setEmail('');
       setNotice('You are signed out.');
     } catch (error) {
@@ -92,10 +49,10 @@ export function AuthPanel() {
 
   const registering = mode === 'register';
   return (
-    <section className="account" aria-labelledby="account-title">
-      <h2 id="account-title">{account ? 'Your account' : registering ? 'Create an account' : 'Sign in'}</h2>
-      <p className="account-notice" role="status">{notice}</p>
-      <p className="account-error" role="alert">{error}</p>
+    <section className="panel account" aria-labelledby="account-title">
+      <h1 id="account-title">{account ? 'Your account' : registering ? 'Create an account' : 'Sign in'}</h1>
+      <p className="account-notice" role="status">{checking ? 'Checking your session…' : notice}</p>
+      <p className="account-error" role="alert">{error || sessionError}</p>
       {account ? (
         <>
           <p><strong>{account.displayName}</strong><br />{account.email}</p>
@@ -104,7 +61,7 @@ export function AuthPanel() {
       ) : (
         <>
           <form key={mode} onSubmit={submit}>
-            <fieldset disabled={pending}>
+              <fieldset disabled={pending || checking}>
               {registering && (
                 <label>
                   Display name
@@ -125,7 +82,7 @@ export function AuthPanel() {
               <button type="submit">{registering ? 'Create account' : 'Sign in'}</button>
             </fieldset>
           </form>
-          <button type="button" className="mode-button" disabled={pending} onClick={() => {
+          <button type="button" className="link-button" disabled={pending || checking} onClick={() => {
             setMode(registering ? 'login' : 'register');
             setError('');
             setNotice('');
