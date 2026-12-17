@@ -1,6 +1,6 @@
 # REST API contract
 
-Routes use `/api/v1`. Health, readiness, authentication, reports, images, matching and ownership claims are implemented. Full moderation describes planned work.
+Routes use `/api/v1`. The API includes health, authentication, reports and images, matching, ownership claims, and administrator moderation.
 
 ## Requests and responses
 
@@ -80,11 +80,16 @@ Claim responses contain `id`, `itemId`, `claimantDisplayName`, `evidence`, `stat
 
 Claims start `pending` and end `accepted` or `rejected`. The schema and API have no claim-withdrawal transition. A rejected claimant may submit a new claim while the report remains open. An identical repeat of a decision on a visible report returns the stored decision with its original note and timestamp. A different decision, a decision on a hidden report, or a new decision on a closed report returns `409`. Automatic rejections record the same reviewer and time as the acceptance, with an empty review note. After acceptance, the reporter uses `POST /items/:itemId/recover` to record a completed handoff. The accepted claim stays accepted after recovery.
 
-## Planned moderation
+## Administrator moderation
 
 | Method and path | Access | Contract |
 | --- | --- | --- |
-| `GET /admin/items` | Admin | Lists visible and hidden reports with paging and optional `visibility` (`visible` or `hidden`). Adds `visibility` and the latest moderation entry to each item. |
-| `PATCH /admin/items/:itemId/visibility` | Admin | Accepts `visibility` (`visible` or `hidden`) and `reason` (5–300 characters, trimmed). Changes visibility and records the actor, reason and time. Repeating the current visibility returns the current state. |
+| `GET /admin/items` | Admin | Lists reports across FindIt. The optional `visibility` filter accepts `visible`, `hidden` or `withdrawn`. Also supports `q`, `kind`, `category`, `status`, `location`, `from`, `to`, and paging. Without a filter, returns all visibility states and statuses. |
+| `GET /admin/items/:itemId/image` | Admin | Streams an existing image for a non-withdrawn report, including hidden reports. Uses `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. |
+| `PATCH /admin/items/:itemId/visibility` | Admin, same origin | Accepts `visibility` (`visible` or `hidden`) and a trimmed `reason` of 5–300 characters. Changes visibility and writes one audit entry in the same transaction. A repeat of the current state returns the existing snapshot with no new action. |
+| `GET /admin/moderation/history` | Admin | Lists moderation events by timestamp and ID descending. Supports the optional `itemId` filter and paging. Each event includes `id`, `itemId`, `actorId`, `action`, `reason`, and `createdAt`. |
+| `GET /admin/moderation/stats` | Admin | Returns `reports` with `total`, `visible`, `hidden` and `withdrawn` counts, plus `actions` with `total`, `hide` and `restore` counts. These counts cover the whole application independently of dashboard filters. |
 
-Hidden reports and their images are unavailable through public routes. Visibility freezes edits, new claims, decisions and recovery until restored. Participants can still read their existing private claims. Moderation will leave evidence and review notes out of administrative lists and responses.
+Anonymous requests return `401`. Signed-in accounts without the admin role receive `403`. The API reads the caller’s current role from MongoDB. Administrative report responses include `visibility`, `withdrawnAt`, and a nullable `moderation` snapshot containing `actorId`, `action`, `reason`, and `changedAt`. Image links use the protected admin route. The responses omit claim evidence, claim review notes, and claim identifiers.
+
+Hidden reports and their images are excluded from public listings, detail, matching, and image reads. Hiding pauses public edits, new claims, claim decisions and recovery while preserving the existing item and claim states. Existing claim participants can still read their claims. Restore checks the stored recovery and accepted-claim relationship before publication. A withdrawn report or an inconsistent restore returns `409`.

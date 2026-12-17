@@ -5,7 +5,7 @@ import {
 import { readConfig } from './config/env.js';
 
 async function start() {
-  const { host, port, mongoUri, trustedOrigin, secureCookies } = readConfig();
+  const { host, port, mongoUri, trustedOrigin, secureCookies, uploadDirectory } = readConfig();
   if (mongoUri) {
     try {
       await connectDatabase(mongoUri);
@@ -24,7 +24,7 @@ async function start() {
     console.info('MongoDB is unconfigured. API readiness will return 503.');
   }
 
-  const app = createApp({ isDatabaseConnected, isDatabaseReady, trustedOrigin, secureCookies });
+  const app = createApp({ isDatabaseConnected, isDatabaseReady, trustedOrigin, secureCookies, uploadDirectory });
   const server = app.listen(port, host, () => {
     console.info(`FindIt API listening at http://${host}:${port}`);
   });

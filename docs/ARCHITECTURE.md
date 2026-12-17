@@ -6,7 +6,7 @@
 - `server/src/app.js` creates the Express app without binding a port. `server/src/server.js` handles environment configuration, the Mongoose connection, index setup and HTTP startup. `server/src/auth/` owns authentication, `server/src/items/` owns reports and matching, and `server/src/claims/` owns private claim routes and transactional decisions. `server/src/models/` contains the Mongoose models.
 - Validate requests at the HTTP boundary with explicit field allowlists and strict types. Mongoose provides a second layer of document validation. Build explicit response objects for every audience. Avoid serializing documents directly, including those created in the same request.
 - Keep protected operations in services that scope database queries to the caller and the resource state. Use fixed query shapes and allowlisted filter values. Model relationship and lifecycle checks also apply to conditional updates because Mongoose document hooks require document validation.
-- MongoDB stores metadata and relationships. Startup explicitly creates user, session, item and claim indexes before accepting traffic.
+- MongoDB stores metadata and relationships. Startup explicitly creates user, session, item, claim and moderation-history indexes before accepting traffic.
 
 ## Identity and data
 
@@ -24,6 +24,7 @@ Authentication rate limits are per source IP and stored in one API process. They
 | `Session` | Unique token digest, user reference, expiry and timestamps. A TTL index removes expired documents and the API always checks expiry before authorizing. |
 | `Item` | Reporter, immutable report kind, title, description, category, reported location, occurrence date, recovery status, visibility, optional image metadata, accepted claim and timestamps. `withdrawnAt` records withdrawal independently of recovery. The claim revision counter coordinates writes. Indexes support reporter, public listing, image maintenance and later candidate queries. |
 | `Claim` | Found item reference, claimant, private evidence, status, reviewer, decision time, optional private review note and timestamps. Partial unique indexes enforce one active claim per claimant and item and one accepted claim per item. |
+| `ModerationAction` | Append-only application record with a report ID, administrator ID, action, reason and timestamp. Indexed by time and by report and time. The item retains its latest moderation snapshot. |
 
 ## Reports and discovery
 
@@ -42,6 +43,14 @@ Submission and decisions use MongoDB replica-set transactions with snapshot read
 The claimant and found report's reporter are the only readers of claim evidence and review notes. Role checks provide no blanket access. Received lists scope by report ownership. Submitted lists scope by claim ownership. Public reports, suggestions and logs omit evidence and review notes. Claim responses are uncached and expose a hidden report's context only to its reporter. The API accepts text evidence and uses the current session identity for submissions and decisions.
 
 The reporter records recovery after handing the item back. Claim acceptance leaves the handoff to the parties. The app has no messaging, evidence attachment or claim-withdrawal feature. The received-claims overview uses a paged MongoDB lookup with a two-second query limit. Per-report claim views can use the item and creation-time index.
+
+## Administrator moderation
+
+`server/src/admin/` applies the existing session, role and origin checks. The dashboard uses dedicated report, image, history and count endpoints. Report and history queries have bounded paging and database execution limits. Search filters use the same literal matching rules as public discovery. Administrative output uses explicit response fields and leaves out claim evidence, review notes, claim identifiers and authentication data.
+
+Hide and restore update report visibility, the revision, and the latest moderation snapshot and append one audit record in a single transaction. They share the report revision guard used by claim decisions, recovery, withdrawal, edits and image changes. An audit write failure aborts the visibility change. Hidden reports retain their lifecycle, claims and image metadata. Public queries leave them out, while existing owner and admin image routes still enforce authorization. Restoration leaves claim and recovery state intact and is allowed only for consistent, non-withdrawn reports. The history has no application edit or delete operation. Database operators can still modify it directly. [MongoDB transaction guarantees](https://www.mongodb.com/docs/manual/data-modeling/enforce-consistency/transactions/)
+
+The local provisioning script promotes an already registered account with direct local database access. The demo uses a dedicated loopback database, separate ignored uploads and generated local credentials. Seed initialization requires the demo collections to be empty and never deletes pre-existing records.
 
 ## Image storage
 

@@ -5,6 +5,9 @@ export async function verifyClaimWorkflow({ browser, origin, screenshots, mongo,
   const evidence = 'Fixture evidence: a compass mark is etched underneath the cap.';
   const rivalEvidence = 'Fixture evidence: a small red label is beside the handle.';
   const errors = [];
+  async function capture(page, name) {
+    if (!process.argv.includes('--no-screenshots')) await page.screenshot({ path: join(screenshots, name), fullPage: true });
+  }
 
   async function openAccount(name, mobile = false) {
     const page = await browser.newPage(mobile
@@ -20,7 +23,7 @@ export async function verifyClaimWorkflow({ browser, origin, screenshots, mongo,
   async function submit(page, text, screenshot) {
     await page.getByRole('link', { name: 'Submit an ownership claim', exact: true }).click();
     await page.getByLabel('Private ownership evidence').fill(text);
-    if (screenshot) await page.screenshot({ path: join(screenshots, screenshot), fullPage: true });
+    if (screenshot) await capture(page, screenshot);
     await page.getByRole('button', { name: 'Submit claim', exact: true }).click();
     await page.getByText('Claim submitted privately.', { exact: true }).waitFor();
     await page.getByText(text, { exact: true }).waitFor();
@@ -43,7 +46,7 @@ export async function verifyClaimWorkflow({ browser, origin, screenshots, mongo,
   await student.getByRole('button', { name: 'Refresh matches', exact: true }).click();
   await student.getByText('90 / 100 similarity', { exact: true }).waitFor();
   await student.getByText('Shared title words +20', { exact: true }).waitFor();
-  await student.screenshot({ path: join(screenshots, 'wp04-potential-matches.png'), fullPage: true });
+  await capture(student, 'wp04-potential-matches.png');
   await student.getByRole('link', { name: 'Blue bottle', exact: true }).click();
   const studentClaim = await submit(student, evidence, 'wp04-private-submission.png');
 
@@ -62,12 +65,12 @@ export async function verifyClaimWorkflow({ browser, origin, screenshots, mongo,
   const studentRow = finder.getByRole('listitem').filter({ hasText: 'Test Student A' });
   await studentRow.getByText('Pending', { exact: true }).waitFor();
   await finder.getByRole('listitem').filter({ hasText: 'Test Student C' }).getByText('Pending', { exact: true }).waitFor();
-  await finder.screenshot({ path: join(screenshots, 'wp04-received-claims.png'), fullPage: true });
+  await capture(finder, 'wp04-received-claims.png');
   await studentRow.getByRole('link', { name: 'Blue bottle' }).click();
   await finder.getByText(evidence, { exact: true }).waitFor();
   await finder.getByRole('button', { name: 'Accept claim', exact: true }).click();
   await finder.getByLabel('Private review note (optional)').fill('Fixture evidence matches the item.');
-  await finder.screenshot({ path: join(screenshots, 'wp04-review-claim.png'), fullPage: true });
+  await capture(finder, 'wp04-review-claim.png');
   await finder.getByRole('button', { name: 'Confirm acceptance', exact: true }).click();
   await finder.getByText('Claim accepted.', { exact: true }).waitFor();
   await finder.getByRole('link', { name: 'Open report for recovery' }).click();
@@ -79,14 +82,14 @@ export async function verifyClaimWorkflow({ browser, origin, screenshots, mongo,
   await student.getByRole('listitem').getByText('Accepted', { exact: true }).waitFor();
   await student.getByRole('link', { name: 'Blue bottle', exact: true }).click();
   await student.getByText('Item recovered.', { exact: true }).waitFor();
-  await student.screenshot({ path: join(screenshots, 'wp04-recovered.png'), fullPage: true });
+  await capture(student, 'wp04-recovered.png');
 
   await rival.goto(rivalClaim);
   await rival.getByText('Rejected', { exact: true }).waitFor();
   assert.equal(await rival.getByText(evidence, { exact: true }).count(), 0);
   assert.equal(await rival.getByText('Claim submitted privately.', { exact: true }).count(), 0);
   assert.ok(await rival.locator('html').evaluate((root) => root.scrollWidth <= root.clientWidth));
-  await rival.screenshot({ path: join(screenshots, 'wp04-mobile-claim.png'), fullPage: true });
+  await capture(rival, 'wp04-mobile-claim.png');
   assert.deepEqual(errors, []);
   console.info(`Claims browser workflow passed on MongoDB ${mongo.version} with three isolated accounts: matching, private submission, received review, acceptance, competing rejection, recovery and unauthorized access denial.`);
 }

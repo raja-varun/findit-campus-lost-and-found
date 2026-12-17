@@ -11,6 +11,7 @@ import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase, initializeAuthIndexes, initializeItemIndexes, isDatabaseConnected, isDatabaseReady } from '../src/config/database.js';
 import { getLocalDirectory, startMongoReplica } from './mongo-replica.js';
 import { verifyClaimWorkflow } from './verify-claim-workflow.js';
+import { verifyAdminWorkflow } from './verify-admin-workflow.js';
 
 async function freePort() {
   const probe = createServer().listen(0, '127.0.0.1');
@@ -144,7 +145,8 @@ try {
   await vite.listen();
   await mkdir(screenshots, { recursive: true });
   browser = await chromium.launch({ channel: process.env.FINDIT_BROWSER || 'msedge', headless: true });
-  const workflow = process.argv.includes('--claims') ? verifyClaimWorkflow : verifyReportWorkflow;
+  const workflow = process.argv.includes('--admin') ? verifyAdminWorkflow
+    : process.argv.includes('--claims') ? verifyClaimWorkflow : verifyReportWorkflow;
   await workflow({ browser, origin, screenshots, mongo, signUp, createReport });
   if (!process.argv.includes('--no-screenshots')) console.info(`Screenshots saved to ${screenshots}.`);
 } finally {

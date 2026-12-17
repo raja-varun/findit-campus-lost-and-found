@@ -4,7 +4,7 @@ import { requireEmptyBody, requireJson, requireSameOrigin } from '../auth/reques
 import { ApiError, databaseUnavailable } from '../http/errors.js';
 import { Claim } from '../models/claim.js';
 import { ITEM_STATUSES, Item } from '../models/item.js';
-import { imageStorage, normalizeImage, parseImageUpload } from './images.js';
+import { imageStorage, normalizeImage, parseImageUpload, sendImage } from './images.js';
 import { findMatches } from './matching.js';
 import { changeReport, changed, isVisible, itemNotFound, reportData } from './reports.js';
 import { itemId, noQuery, parseListing, parseReport } from './requests.js';
@@ -74,18 +74,6 @@ export function createItemRouter({ trustedOrigin, secureCookies, isDatabaseConne
     }
   }
 
-  async function sendImage(item, response) {
-    if (!item.image?.key) throw new ApiError(404, 'NOT_FOUND', 'Image not found.');
-    let bytes;
-    try {
-      bytes = await storage.read(item.image.key);
-    } catch (error) {
-      if (error.code === 'ENOENT') throw new ApiError(404, 'NOT_FOUND', 'Image not found.');
-      throw error;
-    }
-    response.set({ 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' }).send(bytes);
-  }
-
   router.get('/items', database, (request, response) => listReports(request, response, false));
   router.get('/me/items', database, authenticate, (request, response) => listReports(request, response, true));
 
@@ -106,10 +94,10 @@ export function createItemRouter({ trustedOrigin, secureCookies, isDatabaseConne
     response.json({ data: await findMatches(item) });
   });
   router.get('/items/:itemId/image', reader, async (request, response) => {
-    await sendImage(await findPublic(request, true), response);
+    await sendImage(storage, (await findPublic(request, true)).image?.key, response);
   });
   router.get('/me/items/:itemId/image', owner, async (request, response) => {
-    await sendImage(await findOwned(request), response);
+    await sendImage(storage, (await findOwned(request)).image?.key, response);
   });
 
   router.post('/items', database, requireSameOrigin(trustedOrigin), noQuery, authenticate, requireJson, json, async (request, response) => {

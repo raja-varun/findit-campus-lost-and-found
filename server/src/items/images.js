@@ -112,6 +112,18 @@ export function imageStorage(directory) {
   };
 }
 
+export async function sendImage(storage, key, response) {
+  if (!key) throw new ApiError(404, 'NOT_FOUND', 'Image not found.');
+  let bytes;
+  try {
+    bytes = await storage.read(key);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    throw new ApiError(404, 'NOT_FOUND', 'Image not found.', undefined, { cause: error });
+  }
+  response.set({ 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' }).send(bytes);
+}
+
 export async function reconcileImages(directory, now = Date.now()) {
   await mkdir(directory, { recursive: true });
   const storage = imageStorage(directory);

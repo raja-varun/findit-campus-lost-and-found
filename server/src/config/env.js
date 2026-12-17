@@ -1,3 +1,5 @@
+import { demoUploads, localMongoUri } from './local-demo.js';
+
 export function readConfig(env = process.env) {
   const port = env.PORT === undefined ? 4000 : Number(env.PORT);
 
@@ -22,5 +24,9 @@ export function readConfig(env = process.env) {
     throw new Error('Authentication requires an HTTPS APP_ORIGIN outside local loopback development.');
   }
 
+  if (env.FINDIT_DEMO === '1') {
+    if (!loopback.has(host) || !loopback.has(origin.hostname)) throw new Error('Demo mode requires loopback HTTP or HTTPS.');
+    return { host, port, trustedOrigin, secureCookies, mongoUri: localMongoUri(mongoUri, env, 'findit_demo'), uploadDirectory: demoUploads };
+  }
   return { host, port, mongoUri, trustedOrigin, secureCookies };
 }

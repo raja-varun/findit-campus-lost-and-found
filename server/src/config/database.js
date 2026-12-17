@@ -3,6 +3,7 @@ import { Session } from '../models/session.js';
 import { User } from '../models/user.js';
 import { Item } from '../models/item.js';
 import { Claim } from '../models/claim.js';
+import { ModerationAction } from '../models/moderation-action.js';
 
 export async function connectDatabase(uri) {
   await mongoose.connect(uri, {
@@ -19,7 +20,7 @@ export function initializeAuthIndexes() {
 }
 
 export function initializeItemIndexes() {
-  return Promise.all([Item.createIndexes(), Claim.createIndexes()]);
+  return Promise.all([Item.createIndexes(), Claim.createIndexes(), ModerationAction.createIndexes()]);
 }
 
 export function isDatabaseConnected() {

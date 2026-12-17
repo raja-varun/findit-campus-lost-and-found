@@ -1,6 +1,6 @@
 # FindIt
 
-FindIt is a campus lost and found portal for a MERN technical assessment. Anyone can browse and filter public reports. Signed-in users can report lost or found items, add one photo, and manage their submissions under **My reports**. Open reports show potential matches to their reporters. Found reports accept private ownership claims, which the reporter reviews before marking the item recovered. Full moderation is planned for WP-05.
+FindIt is a campus lost and found portal built with MongoDB, Express, React, and Node.js. Visitors can browse public reports. Signed-in users can post reports with photos, see potential matches, and manage private ownership claims through recovery. Administrators can hide and restore reports with recorded reasons and review moderation history.
 
 ## Run locally
 
@@ -33,6 +33,7 @@ Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORI
 | `MONGO_LOCAL_PORT` | Optional database launcher port, default `27018`. Update the API URI if you change it. |
 | `API_PROXY_TARGET` | Optional `client/.env` override for Vite. Match the API address if you change `PORT`. |
 | `FINDIT_BROWSER` | Optional installed Chromium channel for `npm run test:browser`. Defaults to `msedge`. Use `chrome` for Google Chrome. |
+| `FINDIT_DEMO` | Set to `1` in the API terminal to use the isolated local demo database and uploads. Leave unset for normal development. |
 
 ## Root commands
 
@@ -47,6 +48,9 @@ Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORI
 | `npm test` | Run the HTTP, model, authentication, report, match and claim tests against disposable MongoDB replica sets. |
 | `npm run test:browser` | Exercise the React application in an installed Chromium browser through Vite, Express, and an isolated MongoDB replica set. Screenshots go to `.local/screenshots`. |
 | `npm run test:browser:claims` | Exercise matching, private claims, acceptance and recovery with three browser accounts. |
+| `npm run test:browser:admin` | Exercise moderation, privacy, keyboard navigation and mobile layout with isolated browser accounts. |
+| `npm run admin:provision -- <email>` | Promote one existing account in a local development database. |
+| `npm run demo:seed` | Initialize the isolated fictional `findit_demo` database and image directory once. |
 | `npm run build` | Compile the client to `client/dist/`. |
 | `npm run uploads:cleanup` | With the API stopped and MongoDB running, remove unreferenced image files at least one hour old. |
 
@@ -55,6 +59,28 @@ The build produces static client assets. Serve them on the same HTTPS origin as 
 Each report can have one JPEG, PNG or WebP image up to 5 MiB. The server decodes and re-encodes the image as WebP, then stores it in ignored `server/uploads/`. Back up that directory and the database together. The filesystem design is intended for one API server. A withdrawn report remains in **My reports** and its image is removed. Public discovery defaults to open reports. [Image storage and discovery details](docs/ARCHITECTURE.md#reports-and-discovery)
 
 Open an eligible report under **My reports** to see matches. Use **Claims** to track your submissions or switch to **Received claims**. Only the claimant and the found report's reporter can read the evidence and review note. After a handoff, the reporter can mark the found item recovered. Claim writes require a replica set or a supported sharded deployment. The included local launcher starts a replica set. [Matching and claim behavior](docs/API_CONTRACT.md#matching)
+
+## Local administrator setup
+
+Register a local account using the normal sign-up form. With the local database running and `server/.env` configured, promote the registered account from the project root. The script requires local database access and a loopback URI. Existing credentials stay with the account.
+
+```powershell
+npm.cmd run admin:provision -- student@example.test
+```
+
+Reload FindIt while signed in. The **Moderation** link appears for administrators. The dashboard shows report counts, allows search and filter, and records a reason for every visibility change. Hiding a report removes it and its image from public access and pauses claim decisions and recovery. Restoring a valid non-withdrawn report makes its existing lifecycle available again. Moderation endpoints have no access to private claim evidence. [Moderation API and permissions](docs/API_CONTRACT.md#administrator-moderation)
+
+## Fictional demo
+
+With the local replica set running, initialize and run the demo from the project root.
+
+```powershell
+npm.cmd run demo:seed
+$env:FINDIT_DEMO = '1'
+npm.cmd run dev
+```
+
+The seed writes to the dedicated `findit_demo` database and `.local/demo/uploads`. It refuses to overwrite existing records. Four local accounts receive randomly generated passwords in the ignored `.local/demo/credentials.json` file. Open that file locally to find the demo sign-ins. The demo includes nine fictional reports, three claim states, one recorded hide, and four original item photographs. Clear `FINDIT_DEMO` in the terminal when returning to normal development. See the [photograph provenance and generation prompt](server/demo-assets/README.md).
 
 ## Project documents
 

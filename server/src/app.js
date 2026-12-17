@@ -1,4 +1,5 @@
 import express from 'express';
+import { createAdminRouter } from './admin/routes.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createClaimRouter } from './claims/routes.js';
 import { ApiError, databaseUnavailable, handleApiError } from './http/errors.js';
@@ -29,6 +30,7 @@ export function createApp({
   });
 
   app.use('/api/v1/auth', createAuthRouter({ trustedOrigin, secureCookies, isDatabaseConnected }));
+  app.use('/api/v1/admin', createAdminRouter({ trustedOrigin, secureCookies, isDatabaseConnected, uploadDirectory }));
   app.use('/api/v1', createItemRouter({ trustedOrigin, secureCookies, isDatabaseConnected, uploadDirectory }));
   app.use('/api/v1', createClaimRouter({ trustedOrigin, secureCookies, isDatabaseConnected }));
 

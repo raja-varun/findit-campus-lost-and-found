@@ -56,10 +56,18 @@ WP-04 verification used MongoDB 8.3.2. `npm test` passed 41 tests with zero fail
 
 WP-04 verification used MongoDB 8.3.2. `npm test` passed 41 tests with zero failures and zero skips, including the 30 earlier tests. Concurrent acceptance returned `200` and `409`, with one accepted claim and one rejected claim stored. A database validator rejected the competing-claim update during the rollback test. The report stayed open and both claims stayed pending until a later successful retry. Both Edge workflows, lint and the production build passed.
 
-## Later feature verification
+## WP-05 checks
 
-| Phase | Coverage |
+| Area | Coverage |
 | --- | --- |
-| WP-05 | End-to-end flows for a student and an administrator, dashboards, hidden/restored reports, keyboard navigation, screen reader announcement of form errors and status, contrast, reduced motion, mobile layout and desktop layout. |
+| Admin authorization | Promote a registered fixture account with the local provisioning script. Check anonymous and regular-user denial, same-origin protection, field and ID validation. |
+| Moderation | Hide and restore, searches and filters, counts, history ordering and paging, and safe concurrent idempotent requests. Force a real database audit-write failure and verify that report state rolls back. |
+| Public and private access | Verify hidden detail, search, image and matching exclusion, direct owner and admin image authorization, and metadata and claim evidence privacy. |
+| Lifecycle | Hide while a claim is pending or accepted, resume after restoration, race claim acceptance against hide, and reject withdrawn or inconsistent restores. |
+| Browser and accessibility | Exercise normal and administrator accounts, keyboard access to the skip link and report controls, keyboard submission of a moderation decision, visible focus, and 390-pixel dashboard and public reflow. Capture actual desktop and mobile viewport screenshots using fixture data. |
+
+Run `npm test`, `npm run lint`, `npm run build` and `npm run test:browser:admin` from the root. Run both existing browser commands to verify the report and claim flows. For a local demo check, run `npm run demo:seed` with the local replica set running, then open the app with `FINDIT_DEMO=1`. Keep generated credentials out of test output. The browser automation checks keyboard focus and reflow. A full screen-reader and accessibility conformance audit is separate.
+
+WP-05 verification passed 49 Node tests with zero failures and zero skips, including all 41 prior tests. The eight new tests used a local MongoDB 8.3.2 replica set. Lint and the production build passed. The report, claim and moderation workflows all passed in Edge. Moderation also verified the skip link, visible keyboard focus, keyboard form submission, sampled 4.5:1 text contrast and 390-pixel reflow. The seeded demo produced four accounts, nine reports, three claims and one audit event. Its API served a public WebP, excluded the hidden report and authorized the seeded administrator. A second seed attempt preserved the existing demo data, and normal database counts were unchanged.
 
 Use isolated fixture data for integration suites and a disposable replica set for transaction tests. Include fixtures for a reporter, two claimants, an unrelated student and an admin. Inspect API responses for excluded fields and verify that operational logs contain no private evidence. Record commands and observed outcomes when run, including skipped checks and their reasons.

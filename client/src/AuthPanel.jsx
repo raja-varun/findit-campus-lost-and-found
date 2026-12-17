@@ -51,6 +51,7 @@ export function AuthPanel({ account, onAccount, checking, sessionError }) {
   return (
     <section className="panel account" aria-labelledby="account-title">
       <h1 id="account-title">{account ? 'Your account' : registering ? 'Create an account' : 'Sign in'}</h1>
+      {!account && <p className="workflow-hint">Use your FindIt account to report items and manage ownership claims.</p>}
       <p className="account-notice" role="status">{checking ? 'Checking your session…' : notice}</p>
       <p className="account-error" role="alert">{error || sessionError}</p>
       {account ? (

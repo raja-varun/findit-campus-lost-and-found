@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import { transaction } from '../config/transactions.js';
 import { ApiError } from '../http/errors.js';
 import { changeReport, changed, isVisible, itemNotFound } from '../items/reports.js';
 import { Claim } from '../models/claim.js';
@@ -8,17 +8,6 @@ export const claimNotFound = () => new ApiError(404, 'NOT_FOUND', 'Claim not fou
 
 function conflict(message) {
   return new ApiError(409, 'CONFLICT', message);
-}
-
-async function transaction(work) {
-  const session = await mongoose.startSession();
-  try {
-    return await session.withTransaction(() => work(session), {
-      readPreference: 'primary', readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' },
-    });
-  } finally {
-    await session.endSession();
-  }
 }
 
 function loadReport(id, session) {

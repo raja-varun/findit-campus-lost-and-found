@@ -59,8 +59,9 @@ function pageNumber(value, fallback, maximum) {
     ? Number(value) : undefined;
 }
 
-export function parseListing(query, publicListing) {
-  const allowed = ['page', 'limit', ...(publicListing ? searchFields : [])];
+export function parseListing(query, scope) {
+  const admin = scope === 'admin';
+  const allowed = ['page', 'limit', ...(scope ? searchFields : []), ...(admin ? ['visibility'] : [])];
   if (Object.keys(query).some((key) => !allowed.includes(key) || typeof query[key] !== 'string')) {
     throw invalidInput([{ field: 'query', message: 'Use each supported filter once.' }]);
   }
@@ -71,8 +72,13 @@ export function parseListing(query, publicListing) {
   if (!limit) details.push({ field: 'limit', message: 'Enter a limit from 1 to 50.' });
 
   const filter = {};
-  if (publicListing) {
-    filter.status = query.status ?? 'open';
+  if (scope) {
+    if (!admin) filter.status = 'open';
+    if (admin && query.visibility !== undefined) {
+      if (query.visibility === 'withdrawn') filter.withdrawnAt = { $ne: null };
+      else if (['visible', 'hidden'].includes(query.visibility)) Object.assign(filter, { visibility: query.visibility, withdrawnAt: null });
+      else details.push({ field: 'visibility', message: 'Choose visible, hidden or withdrawn.' });
+    }
     for (const [field, options] of [['kind', ITEM_KINDS], ['category', ITEM_CATEGORIES], ['status', ITEM_STATUSES]]) {
       if (query[field] === undefined) continue;
       if (options.includes(query[field])) filter[field] = query[field];

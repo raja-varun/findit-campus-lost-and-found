@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useResource } from './api.js';
+import { AdminDashboard } from './AdminDashboard.jsx';
 import { AuthPanel } from './AuthPanel.jsx';
 import { ReportForm } from './ReportForm.jsx';
 import { ClaimDetails, ClaimSubmission, ClaimsDashboard } from './Claims.jsx';
@@ -41,7 +42,7 @@ export function App() {
     window.location.hash = destination;
   }
 
-  const privateRoute = route.startsWith('/my-reports') || route.startsWith('/report/') || route.startsWith('/claim');
+  const privateRoute = route.startsWith('/my-reports') || route.startsWith('/report/') || route.startsWith('/claim') || route === '/admin';
   const report = /^\/(items|my-reports)\/([a-f\d]{24})$/i.exec(route);
   const edit = /^\/my-reports\/([a-f\d]{24})\/edit$/i.exec(route);
   const create = /^\/report\/(lost|found)$/.exec(route);
@@ -54,6 +55,8 @@ export function App() {
       sessionError={accountChange === undefined && session.status !== 401 ? session.error : ''} />;
   } else if (route === '/') {
     screen = <BrowseReports search={search} setSearch={setSearch} />;
+  } else if (route === '/admin') {
+    screen = account.role === 'admin' ? <AdminDashboard /> : <section className="panel empty"><h1>Administrator access required</h1><a href="#/">Browse reports</a></section>;
   } else if (route === '/my-reports') {
     screen = <MyReports />;
   } else if (route === '/claims' || route === '/claims/received' || reportClaims) {
@@ -85,11 +88,12 @@ export function App() {
       }}>Skip to content</a>
       <header className="site-header">
         <div className="header-inner">
-          <a href="#/" className="brand"><span className="brand-mark" aria-hidden="true" />FindIt</a>
+          <a href="#/" className="brand"><span className="brand-mark" aria-hidden="true" /><span>Find<span className="brand-accent">It</span></span></a>
           <nav aria-label="Main navigation">
             <a href="#/" aria-current={route === '/' ? 'page' : undefined}>Browse</a>
             <a href="#/my-reports" aria-current={route.startsWith('/my-reports') ? 'page' : undefined}>My reports</a>
             <a href="#/claims" aria-current={route.startsWith('/claim') ? 'page' : undefined}>Claims</a>
+            {account?.role === 'admin' && <a href="#/admin" aria-current={route === '/admin' ? 'page' : undefined}>Moderation</a>}
             <a className="account-link" href="#/account" aria-current={route === '/account' ? 'page' : undefined}>{account ? 'Account' : 'Sign in'}</a>
           </nav>
         </div>
