@@ -1,0 +1,24 @@
+{
+  "name": "findit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["client", "server"],
+  "engines": { "node": "^22.13.0 || >=24.0.0", "npm": ">=10" },
+  "scripts": {
+    "dev": "concurrently --kill-others --names api,web \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:client": "npm run dev --workspace @findit/client",
+    "dev:server": "npm run dev --workspace @findit/server",
+    "start": "npm run start --workspace @findit/server",
+    "build": "npm run build --workspace @findit/client",
+    "lint": "eslint .",
+    "test": "npm run test --workspace @findit/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.0.0"
+  }
+}

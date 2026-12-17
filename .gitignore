@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.npm-cache/
+.local/
+*.log
+
+.env
+.env.*
+!.env.example
+server/uploads/
+
+.DS_Store
+Thumbs.db
