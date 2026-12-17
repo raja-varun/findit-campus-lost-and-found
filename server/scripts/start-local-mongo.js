@@ -1,16 +1,7 @@
-import { join } from 'node:path';
-import { getLocalDirectory, startMongoReplica } from './mongo-replica.js';
+import { localReplicaSettings, startMongoReplica } from './mongo-replica.js';
 
 try {
-  const port = Number(process.env.MONGO_LOCAL_PORT ?? 27018);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-    throw new Error('MONGO_LOCAL_PORT must be an integer from 1024 to 65535.');
-  }
-  const local = await getLocalDirectory();
-  const dataFolder = port === 27018 ? 'mongodb' : `mongodb-${port}`;
-  const mongo = await startMongoReplica({
-    dbPath: join(local, dataFolder), port, name: 'findit-local', database: 'findit',
-  });
+  const mongo = await startMongoReplica(await localReplicaSettings());
   process.once('SIGINT', mongo.stop);
   process.once('SIGTERM', mongo.stop);
   console.info(`MongoDB ${mongo.version} is writable at ${mongo.uri}`);

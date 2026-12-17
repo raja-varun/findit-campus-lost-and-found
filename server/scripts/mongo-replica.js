@@ -15,6 +15,14 @@ export async function getLocalDirectory() {
   return directory;
 }
 
+export async function localReplicaSettings(port = Number(process.env.MONGO_LOCAL_PORT ?? 27018)) {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error('MONGO_LOCAL_PORT must be an integer from 1024 to 65535.');
+  }
+  const local = await getLocalDirectory();
+  return { dbPath: join(local, port === 27018 ? 'mongodb' : `mongodb-${port}`), port, name: 'findit-local', database: 'findit' };
+}
+
 async function findMongod() {
   if (process.env.MONGOD_PATH) return process.env.MONGOD_PATH;
   if (process.platform !== 'win32') return 'mongod';
@@ -32,6 +40,36 @@ async function checkPort(port) {
   const availablePort = probe.address().port;
   await new Promise((done) => probe.close(done));
   return availablePort;
+}
+
+export async function startOrReuseLocalMongo(settings) {
+  let occupied = false;
+  try {
+    await checkPort(settings.port);
+  } catch (error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+    occupied = true;
+  }
+  if (!occupied) return startMongoReplica(settings);
+
+  const client = new mongoose.mongo.MongoClient(`mongodb://127.0.0.1:${settings.port}/admin?directConnection=true`, {
+    serverSelectionTimeoutMS: 1200, socketTimeoutMS: 1200,
+  });
+  try {
+    await client.connect();
+    const admin = client.db('admin');
+    const hello = await admin.command({ hello: 1 }, { timeoutMS: 1500 });
+    const options = await admin.command({ getCmdLineOpts: 1 }, { timeoutMS: 1500 });
+    const dbPath = options.parsed.storage?.dbPath;
+    if (hello.setName !== settings.name || !hello.isWritablePrimary || !dbPath || await realpath(dbPath) !== settings.dbPath) {
+      throw new Error('The listener does not match this workspace’s writable replica set and data directory.');
+    }
+    return null;
+  } catch (cause) {
+    throw new Error(`Port ${settings.port} is occupied by a listener FindIt cannot safely reuse. Start this checkout’s replica set or choose a free MongoDB port.`, { cause });
+  } finally {
+    await client.close();
+  }
 }
 
 export async function startMongoReplica({ dbPath, port = 0, name, database }) {
@@ -64,8 +102,10 @@ export async function startMongoReplica({ dbPath, port = 0, name, database }) {
     if (!outcome && child.pid) {
       const fallback = setTimeout(() => child.kill(), 4000);
       try {
-        if (ownsConnection) await client.db('admin').command({ shutdown: 1, force: true }, { timeoutMS: 2000 });
-        else child.kill();
+        const admin = client.db('admin');
+        const pid = ownsConnection && Number((await admin.command({ serverStatus: 1 }, { timeoutMS: 1000 })).pid);
+        if (pid === child.pid) await admin.command({ shutdown: 1, force: true }, { timeoutMS: 2000 });
+        else if (!outcome) child.kill();
       } catch {
         // MongoDB closes the socket when it shuts down.
       }

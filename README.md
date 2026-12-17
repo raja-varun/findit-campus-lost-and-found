@@ -4,6 +4,8 @@ FindIt is a campus lost and found portal built with MongoDB, Express, React, and
 
 ## Run locally
 
+[Windows launchers and first-time setup](HOW-TO-RUN.md)
+
 Use Node.js 24 LTS with npm 10 or newer. The project also supports Node.js 22.13 or later in the 22.x line. Install MongoDB Community Server for the local database and integration tests. The launcher uses `mongod` from a standard Windows installation or `PATH`. Set `MONGOD_PATH` to the full executable path for a custom installation. See the [MongoDB Community Server installation guide](https://www.mongodb.com/docs/manual/administration/install-community/).
 
 From the project root, install dependencies and start the database in the first PowerShell terminal.
@@ -88,4 +90,5 @@ The seed writes to the dedicated `findit_demo` database and `.local/demo/uploads
 - [Architecture, storage and matching rules](docs/ARCHITECTURE.md)
 - [REST API and authorization contract](docs/API_CONTRACT.md)
 - [Test plan](docs/TEST_PLAN.md)
+- [Final qualification and submission screenshots](docs/FINAL_VERIFICATION.md)
 - [Code0 activity plan and first prompt](CODE0_USAGE.md)
