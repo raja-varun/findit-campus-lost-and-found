@@ -1,6 +1,6 @@
 # FindIt
 
-FindIt is a campus lost and found portal for a MERN technical assessment. Anyone can browse and filter public reports. Signed-in users can report lost or found items, add one photo, and manage their submissions under **My reports**. Matching, ownership claims, and moderation are planned for later work packages.
+FindIt is a campus lost and found portal for a MERN technical assessment. Anyone can browse and filter public reports. Signed-in users can report lost or found items, add one photo, and manage their submissions under **My reports**. Open reports show potential matches to their reporters. Found reports accept private ownership claims, which the reporter reviews before marking the item recovered. Full moderation is planned for WP-05.
 
 ## Run locally
 
@@ -44,14 +44,17 @@ Open the [FindIt client](http://127.0.0.1:5173) at the exact address in `APP_ORI
 | `npm run db:local` | Start the persistent local single-member MongoDB replica set. |
 | `npm start` | Run Express without watch mode. |
 | `npm run lint` | Check JavaScript, JSX and configuration. |
-| `npm test` | Run the HTTP, model, authentication and report tests against disposable MongoDB replica sets. |
+| `npm test` | Run the HTTP, model, authentication, report, match and claim tests against disposable MongoDB replica sets. |
 | `npm run test:browser` | Exercise the React application in an installed Chromium browser through Vite, Express, and an isolated MongoDB replica set. Screenshots go to `.local/screenshots`. |
+| `npm run test:browser:claims` | Exercise matching, private claims, acceptance and recovery with three browser accounts. |
 | `npm run build` | Compile the client to `client/dist/`. |
 | `npm run uploads:cleanup` | With the API stopped and MongoDB running, remove unreferenced image files at least one hour old. |
 
 The build produces static client assets. Serve them on the same HTTPS origin as `/api` in a hosted environment. See [authentication controls and limits](docs/ARCHITECTURE.md#identity-and-data).
 
 Each report can have one JPEG, PNG or WebP image up to 5 MiB. The server decodes and re-encodes the image as WebP, then stores it in ignored `server/uploads/`. Back up that directory and the database together. The filesystem design is intended for one API server. A withdrawn report remains in **My reports** and its image is removed. Public discovery defaults to open reports. [Image storage and discovery details](docs/ARCHITECTURE.md#reports-and-discovery)
+
+Open an eligible report under **My reports** to see matches. Use **Claims** to track your submissions or switch to **Received claims**. Only the claimant and the found report's reporter can read the evidence and review note. After a handoff, the reporter can mark the found item recovered. Claim writes require a replica set or a supported sharded deployment. The included local launcher starts a replica set. [Matching and claim behavior](docs/API_CONTRACT.md#matching)
 
 ## Project documents
 

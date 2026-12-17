@@ -5,27 +5,11 @@ import { ApiError, databaseUnavailable } from '../http/errors.js';
 import { Claim } from '../models/claim.js';
 import { ITEM_STATUSES, Item } from '../models/item.js';
 import { imageStorage, normalizeImage, parseImageUpload } from './images.js';
+import { findMatches } from './matching.js';
+import { changeReport, changed, isVisible, itemNotFound, reportData } from './reports.js';
 import { itemId, noQuery, parseListing, parseReport } from './requests.js';
 
 const publicReports = { visibility: 'visible', withdrawnAt: null, status: { $in: ITEM_STATUSES } };
-const itemNotFound = () => new ApiError(404, 'NOT_FOUND', 'Report not found.');
-const changed = () => new ApiError(409, 'CONFLICT', 'This report changed. Reload it and try again.');
-
-function reportData(item, owner = false) {
-  const id = item._id.toString();
-  const { kind, title, description, category, location, occurredOn, status, createdAt, updatedAt } = item;
-  const image = item.image ? {
-    url: `/api/v1/${owner ? 'me/' : ''}items/${id}/image`,
-    alt: `Reported item: ${title}`,
-    width: item.image.width,
-    height: item.image.height,
-  } : null;
-  return {
-    id, kind, title, description, category, location, occurredOn: occurredOn.toISOString().slice(0, 10),
-    status, createdAt, updatedAt, recoveredAt: item.recoveredAt ?? null, image,
-    ...(owner && { visibility: item.visibility, withdrawnAt: item.withdrawnAt ?? null }),
-  };
-}
 
 async function listReports(request, response, owner) {
   const { page, limit, filter } = parseListing(request.query, !owner);
@@ -50,10 +34,6 @@ async function findPublic(request, image = false) {
   return item;
 }
 
-function isVisible(item) {
-  return item.visibility === 'visible' && !item.withdrawnAt;
-}
-
 async function requireEditable(item) {
   if (!isVisible(item) || item.status !== 'open') {
     throw new ApiError(409, 'CONFLICT', 'Only open, visible reports can be changed.');
@@ -61,17 +41,6 @@ async function requireEditable(item) {
   if (await Claim.exists({ item: item._id, status: 'pending' })) {
     throw new ApiError(409, 'CONFLICT', 'A pending claim prevents changes to this report.');
   }
-}
-
-function changeReport(item, update) {
-  return Item.findOneAndUpdate({
-    _id: item._id,
-    reporter: item.reporter,
-    visibility: item.visibility,
-    status: item.status,
-    withdrawnAt: item.withdrawnAt ?? null,
-    claimRevision: item.claimRevision ?? { $exists: false },
-  }, { ...update, $inc: { claimRevision: 1 } }, { returnDocument: 'after', runValidators: true }).lean();
 }
 
 export function createItemRouter({ trustedOrigin, secureCookies, isDatabaseConnected, uploadDirectory }) {
@@ -124,7 +93,17 @@ export function createItemRouter({ trustedOrigin, secureCookies, isDatabaseConne
     response.json({ data: reportData(await findPublic(request)) });
   });
   router.get('/me/items/:itemId', owner, async (request, response) => {
-    response.json({ data: reportData(await findOwned(request), true) });
+    const item = await findOwned(request);
+    const hasPendingClaims = item.kind === 'found' && item.status === 'open'
+      && Boolean(await Claim.exists({ item: item._id, status: 'pending' }));
+    response.json({ data: { ...reportData(item, true), hasPendingClaims } });
+  });
+  router.get('/items/:itemId/matches', owner, async (request, response) => {
+    const item = await findOwned(request);
+    if (!isVisible(item) || item.status !== 'open') {
+      throw new ApiError(409, 'CONFLICT', 'Only open, visible reports are eligible for matching.');
+    }
+    response.json({ data: await findMatches(item) });
   });
   router.get('/items/:itemId/image', reader, async (request, response) => {
     await sendImage(await findPublic(request, true), response);

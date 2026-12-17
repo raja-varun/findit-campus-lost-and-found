@@ -20,8 +20,12 @@ export function statusLabel(item) {
   return statuses[item.status];
 }
 
-export function canEdit(item) {
+export function canMatch(item) {
   return item.visibility === 'visible' && !item.withdrawnAt && item.status === 'open';
+}
+
+export function canEdit(item) {
+  return canMatch(item) && !item.hasPendingClaims;
 }
 
 export function canRecover(item) {

@@ -1,6 +1,6 @@
 # REST API contract
 
-Routes use `/api/v1`. Health, readiness, authentication, reports and images are implemented. Matching, claims and moderation describe planned work.
+Routes use `/api/v1`. Health, readiness, authentication, reports, images, matching and ownership claims are implemented. Full moderation describes planned work.
 
 ## Requests and responses
 
@@ -52,7 +52,7 @@ The session cookie lasts up to 24 hours from login. It is host-only, `HttpOnly` 
 | `DELETE /items/:itemId/image` | Reporter | Removes the image under the edit rules. Returns `204`, including when the report already has no image. |
 | `POST /items/:itemId/recover` | Reporter | Uses an empty body. Records recovery for a public lost report in `open` or a public found report with an accepted ownership claim. Repeating a successful request returns its current state. |
 | `GET /me/items` | Signed in | Lists the caller's own reports with paging, including hidden and withdrawn reports. |
-| `GET /me/items/:itemId` | Reporter | Returns an individual owned report, including hidden or withdrawn history. |
+| `GET /me/items/:itemId` | Reporter | Returns an individual owned report, including hidden or withdrawn history, with `hasPendingClaims` to identify a pending review on an open found item. |
 | `GET /me/items/:itemId/image` | Reporter | Returns an owned report’s image, including a hidden report’s image when present. |
 
 `kind` is `lost` or `found` and becomes immutable on creation. Categories are `electronics`, `accessories`, `clothing`, `bags`, `documents`, `keys`, `books` and `other`. Trim report strings. Allow 3–100 characters for title, 10–1000 for description and 2–100 for location. `occurredOn`, `from` and `to` are real calendar dates in `YYYY-MM-DD` format. `occurredOn` must be on or before the current campus date in `Asia/Kolkata`. Date filters are inclusive and `from` must be no later than `to` when both are present. Status filters are `open`, `claim_accepted` and `recovered`. Location uses case-insensitive equality after trimming. `q` is a literal case-insensitive substring of title or description, 2–100 characters after trimming. Lists use a fixed descending creation time and ID sort. `hasMore` is false at the page cap.
@@ -61,22 +61,30 @@ The public item response contains `id`, `kind`, `title`, `description`, `categor
 
 The image upload accepts JPEG, PNG, and WebP with matching signatures and declared media types. Input and normalized output each have a 5 MiB limit. The server rejects malformed images, animated images and images larger than 4096 pixels on either side or 16 megapixels total. Responses serve normalized `image/webp` with `X-Content-Type-Options: nosniff`.
 
-## Planned matching
+## Matching
 
-`GET /items/:itemId/matches` will return an array of `{ item, score, signals }` for an open, visible, non-withdrawn report owned by the caller. See the [matching rules](ARCHITECTURE.md#deterministic-matching).
+`GET /items/:itemId/matches` returns `{ data: [{ item, score, signals }] }` for an open, visible, non-withdrawn report owned by the caller. `item` uses the public report fields. `score` is an integer similarity measure from 65 through 100 and `signals` lists the positive contributors using `category`, `title`, `location` and `date`. Results are capped at 10. A non-owner receives `404`. An owner who requests matches for an ineligible report receives `409`. [Matching rules](ARCHITECTURE.md#deterministic-matching)
 
-## Private claims and moderation
+## Private claims
 
 | Method and path | Access | Contract |
 | --- | --- | --- |
-| `POST /items/:itemId/claims` | Signed in, other than the item reporter | Accepts `evidence` (20–1500 characters, trimmed) for a visible, open found report. Rejects a duplicate active claim. |
+| `POST /items/:itemId/claims` | Signed in, other than the item reporter | Accepts `evidence` (20–1500 characters, trimmed) for an open, visible, non-withdrawn found report. Returns `201` and the private claim URL in `Location`. Self-claims return `403` and duplicate active claims return `409`. |
 | `GET /items/:itemId/claims` | Found item reporter | Lists that item's claims with paging, including those on a hidden owned item. |
 | `GET /claims/:claimId` | Claimant or found item reporter | Returns a single private claim. Access by any other caller returns `404`. |
 | `GET /me/claims` | Signed in | Lists the caller's submitted claims with paging. |
+| `GET /me/received-claims` | Signed in | Lists claims across the caller's found reports with paging, including claims on their hidden reports. |
 | `PATCH /claims/:claimId/decision` | Found item reporter | Accepts `decision` (`accepted` or `rejected`) and optional `reviewNote` (up to 300 characters). Decides a pending claim on a visible, open item. Acceptance rejects competing pending claims and advances the item atomically. |
+
+Claim responses contain `id`, `itemId`, `claimantDisplayName`, `evidence`, `status`, `reviewNote`, `reviewedAt`, `createdAt` and `updatedAt`. They also contain `viewerRole` (`reporter` or `claimant`), `canDecide`, and `report` with `title`, `status`, and `public` when the viewer can read report context. For a hidden report, the claimant's report context is `null`. Private responses use `Cache-Control: no-store`. Claimants and found-item reporters can read claims they participate in. Admin role alone grants no access. Claim mutations use the same origin rules as authentication.
+
+Claims start `pending` and end `accepted` or `rejected`. The schema and API have no claim-withdrawal transition. A rejected claimant may submit a new claim while the report remains open. An identical repeat of a decision on a visible report returns the stored decision with its original note and timestamp. A different decision, a decision on a hidden report, or a new decision on a closed report returns `409`. Automatic rejections record the same reviewer and time as the acceptance, with an empty review note. After acceptance, the reporter uses `POST /items/:itemId/recover` to record a completed handoff. The accepted claim stays accepted after recovery.
+
+## Planned moderation
+
+| Method and path | Access | Contract |
+| --- | --- | --- |
 | `GET /admin/items` | Admin | Lists visible and hidden reports with paging and optional `visibility` (`visible` or `hidden`). Adds `visibility` and the latest moderation entry to each item. |
 | `PATCH /admin/items/:itemId/visibility` | Admin | Accepts `visibility` (`visible` or `hidden`) and `reason` (5–300 characters, trimmed). Changes visibility and records the actor, reason and time. Repeating the current visibility returns the current state. |
 
-Private claim responses contain `id`, `itemId`, `claimantDisplayName`, `evidence`, `status`, `reviewNote`, `reviewedAt`, `createdAt` and `updatedAt`. Fields associated with a pending review use null. The claim contract has no evidence attachment. Admin role grants no access to evidence unless that account is a claim participant. Hide evidence and review notes from item views, matching, admin lists and application logs. Authentication and response redaction apply even when an identifier is already known.
-
-Hidden reports and their images are unavailable through public routes. Visibility freezes report edits, new claims, decisions and recovery until restored. Participants can still read their existing private claims. Hidden source items cannot request matches and hidden candidates do not appear in suggestions. Existing review decisions are terminal. An identical repeat of a recorded decision on a visible item returns the stored decision without changing the reviewer, note or time. A different decision, a decision on a hidden item, or a new decision on a closed item returns `409`. Concurrent operations must preserve one accepted claim per item.
+Hidden reports and their images are unavailable through public routes. Visibility freezes edits, new claims, decisions and recovery until restored. Participants can still read their existing private claims. Moderation will leave evidence and review notes out of administrative lists and responses.

@@ -3,10 +3,10 @@
 ## Application boundaries
 
 - `client/` is the React and Vite workspace. It uses relative `/api/v1` requests. Vite proxies them to Express in development. A hosted setup should route static assets and API traffic through one origin.
-- `server/src/app.js` creates the Express app without binding a port. `server/src/server.js` handles environment configuration, the Mongoose connection, index setup and HTTP startup. `server/src/auth/` owns account routes, credential validation, password hashing and sessions. `server/src/items/` owns report routes, search validation and image storage. `server/src/models/` contains the Mongoose models.
+- `server/src/app.js` creates the Express app without binding a port. `server/src/server.js` handles environment configuration, the Mongoose connection, index setup and HTTP startup. `server/src/auth/` owns authentication, `server/src/items/` owns reports and matching, and `server/src/claims/` owns private claim routes and transactional decisions. `server/src/models/` contains the Mongoose models.
 - Validate requests at the HTTP boundary with explicit field allowlists and strict types. Mongoose provides a second layer of document validation. Build explicit response objects for every audience. Avoid serializing documents directly, including those created in the same request.
 - Keep protected operations in services that scope database queries to the caller and the resource state. Use fixed query shapes and allowlisted filter values. Model relationship and lifecycle checks also apply to conditional updates because Mongoose document hooks require document validation.
-- MongoDB stores metadata and relationships. Startup explicitly creates user, session and item indexes before accepting traffic. Claim index setup will accompany the claim feature.
+- MongoDB stores metadata and relationships. Startup explicitly creates user, session, item and claim indexes before accepting traffic.
 
 ## Identity and data
 
@@ -33,9 +33,15 @@ Owner requests scope MongoDB queries by report ID and authenticated reporter. Pu
 
 Open, visible reports without pending claims can be edited, have their image replaced, or be withdrawn by the reporter. Withdrawal preserves the report in the owner’s history, removes its image and is terminal. The service uses a revision-checked atomic update so a concurrent mutation cannot overwrite report state. Hidden reports remain readable by their owner and are excluded from public detail, search and image endpoints.
 
-Owners can mark an open lost item `recovered`. A found item moves from `open` through `claim_accepted` to `recovered`. Found recovery checks that the referenced claim exists and is accepted. Any recovered item records `recoveredAt`. This work implements the recovery endpoint. Accepting a claim is part of WP-04. Admin visibility changes are independent of recovery and withdrawal.
+Owners can mark an open lost item `recovered` when it is independently returned. A found item moves from `open` through `claim_accepted` to `recovered`. Found recovery checks that the referenced accepted claim exists. Any recovered item records `recoveredAt`. The claimant's unrelated lost report remains independently managed. Admin visibility changes are independent of recovery and withdrawal.
 
-Claim submission and decision transactions update the same found item document with a `claimRevision` increment and a visibility/status guard. This makes concurrent claim creation, review, edits and moderation serialize on the shared item when they affect eligibility. Acceptance records the decision, advances the found item, and rejects remaining pending claims in the same transaction. The partial unique indexes provide an additional consistency check. Claim decisions need a MongoDB replica set or a supported sharded deployment. See [MongoDB transaction requirements](https://www.mongodb.com/docs/manual/data-modeling/enforce-consistency/transactions/).
+## Claim workflow and privacy
+
+Submission and decisions use MongoDB replica-set transactions with snapshot reads and majority write concern. Each transaction updates the found item through a shared revision, visibility, withdrawal and status check. The report edit, image, withdrawal and recovery paths use the same revision guard. Acceptance advances the found report, records the winning claim and rejects the remaining pending claims in one commit. A database error aborts all changes, and the driver retries transient write conflicts. The partial unique indexes independently enforce one active claim per claimant and one accepted claim per report. [Mongoose transactions](https://mongoosejs.com/docs/transactions.html)
+
+The claimant and found report's reporter are the only readers of claim evidence and review notes. Role checks provide no blanket access. Received lists scope by report ownership. Submitted lists scope by claim ownership. Public reports, suggestions and logs omit evidence and review notes. Claim responses are uncached and expose a hidden report's context only to its reporter. The API accepts text evidence and uses the current session identity for submissions and decisions.
+
+The reporter records recovery after handing the item back. Claim acceptance leaves the handoff to the parties. The app has no messaging, evidence attachment or claim-withdrawal feature. The received-claims overview uses a paged MongoDB lookup with a two-second query limit. Per-report claim views can use the item and creation-time index.
 
 ## Image storage
 
@@ -49,7 +55,7 @@ Saving a report and uploading its image are separate requests. If the upload fai
 
 ## Deterministic matching
 
-The endpoint will calculate suggestions on demand for an open, visible, non-withdrawn report owned by the caller. Candidates must be open, visible and non-withdrawn, from another reporter, of the opposite kind and in the same category. For either lookup direction, the found date must be from zero to 30 days after the lost date, inclusive.
+The endpoint calculates suggestions on demand for an open, visible, non-withdrawn report owned by the caller. Candidates must be open, visible and non-withdrawn, from another reporter, of the opposite kind and in the same category. For either lookup direction, the found date must be from zero to 30 days after the lost date, inclusive.
 
 Normalize text using Unicode NFKC, lowercase with `toLowerCase()`, and split on runs of characters outside Unicode letters and numbers. Drop empty segments. Treat title tokens as sets and drop the exact words `a`, `an`, `and`, `at`, `for`, `found`, `in`, `lost`, `of`, `on`, `the` and `with`. For locations use all normalized tokens in sequence joined by one space.
 
@@ -60,6 +66,6 @@ Normalize text using Unicode NFKC, lowercase with `toLowerCase()`, and split on 
 | Location | 20 for equal, nonempty normalized locations. Otherwise 0. |
 | Date gap | 10 for gaps of zero to seven days inclusive. Otherwise 0. |
 
-Return up to 10 candidates at or above 65 points. Sort by score descending, date gap ascending and candidate ObjectId hex string ascending. Return the score, public item fields and the matching signals that contributed points. Use the eligibility index to narrow candidates before scoring, and apply the result limit after ranking. Descriptions, photos and private evidence do not contribute to the score.
+The query uses the eligibility index and streams candidates with a three-second database execution limit. At most 10 ranked candidates are retained, each scoring at least 65. Ranking is score descending, date gap ascending and candidate ObjectId hex string ascending. The API returns public item fields and the positive contributing signals. Scores are heuristic similarity points based on report text, location, category and date.
 
 For example, `Blue water bottle` and `Blue bottle` share two of three title tokens for 20 points. An equal category and location and a four-day gap make the total 90. A match is a suggestion and leaves the ownership claim and item state untouched.

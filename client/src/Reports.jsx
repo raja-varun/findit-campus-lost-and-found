@@ -1,19 +1,10 @@
 import { useState } from 'react';
 import { apiRequest, errorMessage, useResource } from './api.js';
-import { canEdit, canRecover, categories, formatDate, label, statusLabel, statuses } from './report-fields.js';
+import { LoadState } from './LoadState.jsx';
+import { PotentialMatches } from './Matches.jsx';
+import { canEdit, canMatch, canRecover, categories, formatDate, label, statusLabel, statuses } from './report-fields.js';
 
 const initialFilters = { q: '', kind: '', category: '', location: '', from: '', to: '', status: 'open' };
-
-export function LoadState({ result }) {
-  if (result.loading) return <p role="status" className="feedback">Loading reports…</p>;
-  if (result.error) return (
-    <div className="feedback panel">
-      <p role="alert">{result.error}</p>
-      {result.status === 401 ? <a href="#/account">Sign in</a> : <button className="secondary" onClick={result.retry}>Try again</button>}
-    </div>
-  );
-  return null;
-}
 
 function ReportCard({ item, owner }) {
   const href = `#/${owner ? 'my-reports' : 'items'}/${item.id}`;
@@ -126,13 +117,16 @@ export function MyReports() {
   );
 }
 
-export function ReportDetails({ id, owner, notice, onNotice }) {
+export function ReportDetails({ id, owner, account, notice, onNotice }) {
   const path = `/items/${id}`;
   const result = useResource(`${owner ? '/me' : ''}${path}`);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const report = result.data;
+  const openFound = report?.kind === 'found' && report.status === 'open';
+  const publicOwnership = useResource(account && !owner && openFound ? `/me/items/${id}` : null);
+  const canSubmit = !owner && openFound && (!account || publicOwnership.status === 404);
 
   async function update(recover) {
     setPending(true);
@@ -166,10 +160,13 @@ export function ReportDetails({ id, owner, notice, onNotice }) {
             <h2>Description</h2><p className="detail-description">{report.description}</p>
             {report.recoveredAt && <p>Recovered {formatDate(report.recoveredAt)}</p>}
             {report.withdrawnAt && <p>Withdrawn {formatDate(report.withdrawnAt)}</p>}
+            {owner && canMatch(report) && report.hasPendingClaims && <p className="workflow-hint">Review pending ownership claims before editing or withdrawing this report.</p>}
             {owner && <div className="actions">
               {canEdit(report) && !confirming && <><a className="button" href={`#/my-reports/${id}/edit`}>Edit report</a><button className="secondary" onClick={() => setConfirming(true)} disabled={pending}>Withdraw report</button></>}
               {canRecover(report) && !confirming && <button className="secondary" onClick={() => update(true)} disabled={pending}>Mark recovered</button>}
+              {report.kind === 'found' && !confirming && <a className="button secondary" href={`#/my-reports/${id}/claims`}>Received claims</a>}
             </div>}
+            {canSubmit && <a className="button" href={`#/claim-report/${id}`}>{account ? 'Submit an ownership claim' : 'Sign in to claim this item'}</a>}
             {confirming && <div className="confirmation">
               <p>Withdraw this report from public listings and remove its image?</p>
               <div className="actions"><button className="danger" onClick={() => update(false)} disabled={pending}>Confirm withdrawal</button><button className="secondary" onClick={() => setConfirming(false)} disabled={pending}>Cancel</button></div>
@@ -178,6 +175,7 @@ export function ReportDetails({ id, owner, notice, onNotice }) {
           </div>
         </article>
       )}
+      {owner && report && canMatch(report) && <PotentialMatches id={id} />}
     </>
   );
 }

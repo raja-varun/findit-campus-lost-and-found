@@ -1,5 +1,6 @@
 import express from 'express';
 import { createAuthRouter } from './auth/routes.js';
+import { createClaimRouter } from './claims/routes.js';
 import { ApiError, databaseUnavailable, handleApiError } from './http/errors.js';
 import { DEFAULT_UPLOAD_DIRECTORY } from './items/images.js';
 import { createItemRouter } from './items/routes.js';
@@ -29,6 +30,7 @@ export function createApp({
 
   app.use('/api/v1/auth', createAuthRouter({ trustedOrigin, secureCookies, isDatabaseConnected }));
   app.use('/api/v1', createItemRouter({ trustedOrigin, secureCookies, isDatabaseConnected, uploadDirectory }));
+  app.use('/api/v1', createClaimRouter({ trustedOrigin, secureCookies, isDatabaseConnected }));
 
   app.use(() => {
     throw new ApiError(404, 'NOT_FOUND', 'Route not found.');

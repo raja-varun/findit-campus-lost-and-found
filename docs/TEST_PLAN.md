@@ -41,11 +41,25 @@ Run `npm run test:browser` to check the actual React screens through Vite, Expre
 
 The WP-03 verification run passed 30 Node tests with zero failures and zero skips, including all 21 prior regression tests. The item suite connected to a writable MongoDB 8.3.2 replica set and verified a driver reconnect. The separate Edge run passed, including marking a report recovered and checking the guest view at 390 pixels wide. Lint and the production build passed.
 
+## WP-04 checks
+
+| Area | Coverage |
+| --- | --- |
+| Matching | Unicode normalization, both directions, 65-point threshold, 7- and 30-day date boundaries, eligibility exclusions, stable score/gap/ID order and the top-ten limit. |
+| Claims | Evidence validation, self-claim protection, concurrent duplicate submission, participant-only access, admin denial, hidden report privacy, rejection and safe retries. |
+| Transactions | Concurrent acceptance, automatic rejection, withdrawal and recovery races, database-enforced rollback during a competing rejection, and persistence across reconnects. |
+| Browser | Three isolated Edge browser accounts create lost and found reports, see a score with its explanation, submit and review private evidence, accept one of two claims, and recover the found item. An unrelated claimant is denied access to the winning evidence. The script checks a 390-pixel viewport and saves screenshots using fixture data. |
+
+Run `npm test`, `npm run lint` and `npm run build` from the root. Run `npm run test:browser:claims` for the claims workflow and `npm run test:browser` for the WP-03 browser regression. Both browser commands use isolated replica sets with fixture data. Captures are written to `.local/screenshots`.
+
+WP-04 verification used MongoDB 8.3.2. `npm test` passed 41 tests with zero failures and zero skips, including the 30 earlier tests. Concurrent acceptance returned `200` and `409`, with one accepted claim and one rejected claim stored. A database validator rejected the competing-claim update during the rollback test. The report stayed open and both claims stayed pending until a later successful retry. Both Edge workflows, lint and the production build passed.
+
+WP-04 verification used MongoDB 8.3.2. `npm test` passed 41 tests with zero failures and zero skips, including the 30 earlier tests. Concurrent acceptance returned `200` and `409`, with one accepted claim and one rejected claim stored. A database validator rejected the competing-claim update during the rollback test. The report stayed open and both claims stayed pending until a later successful retry. Both Edge workflows, lint and the production build passed.
+
 ## Later feature verification
 
 | Phase | Coverage |
 | --- | --- |
-| WP-04 | Candidate type, author, category, visibility and status gates. Test title normalization, repeated tokens, empty union, 7/8 and 30/31 day boundaries, score threshold at 65, sort ties and the 10-item cap. Cover claimant/report-owner/admin/visitor access, hidden items, duplicate active claims, both decision paths, terminal states, simultaneous acceptance and submission, transactional rollback and recovery retries. |
 | WP-05 | End-to-end flows for a student and an administrator, dashboards, hidden/restored reports, keyboard navigation, screen reader announcement of form errors and status, contrast, reduced motion, mobile layout and desktop layout. |
 
 Use isolated fixture data for integration suites and a disposable replica set for transaction tests. Include fixtures for a reporter, two claimants, an unrelated student and an admin. Inspect API responses for excluded fields and verify that operational logs contain no private evidence. Record commands and observed outcomes when run, including skipped checks and their reasons.

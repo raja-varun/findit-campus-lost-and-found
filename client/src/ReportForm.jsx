@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, errorMessage, useResource } from './api.js';
-import { LoadState } from './Reports.jsx';
-import { canEdit, categories, label } from './report-fields.js';
+import { LoadState } from './LoadState.jsx';
+import { canEdit, canMatch, categories, label } from './report-fields.js';
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', dateStyle: 'short' });
 const maxImageBytes = 5 * 1024 * 1024;
@@ -93,6 +93,8 @@ function ReportEditor({ report, kind, onSaved }) {
 export function ReportForm({ id, kind, onSaved }) {
   const result = useResource(id ? `/me/items/${id}` : null);
   if (id && !result.data) return <LoadState result={result} />;
-  if (result.data && !canEdit(result.data)) return <p role="alert">Only open, visible reports can be edited.</p>;
+  if (result.data && !canEdit(result.data)) return <p role="alert">
+    {canMatch(result.data) && result.data.hasPendingClaims ? 'Review pending ownership claims before editing this report.' : 'Only open, visible reports can be edited.'}
+  </p>;
   return <ReportEditor report={result.data} kind={result.data?.kind ?? kind} onSaved={onSaved} />;
 }

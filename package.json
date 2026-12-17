@@ -21,7 +21,8 @@
     "build": "npm run build --workspace @findit/client",
     "lint": "eslint .",
     "test": "npm run test --workspace @findit/server",
-    "test:browser": "node server/scripts/verify-browser.js"
+    "test:browser": "node server/scripts/verify-browser.js",
+    "test:browser:claims": "node server/scripts/verify-browser.js --claims"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

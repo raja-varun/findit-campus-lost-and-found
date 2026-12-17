@@ -10,6 +10,7 @@ import { createServer as createViteServer } from 'vite';
 import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase, initializeAuthIndexes, initializeItemIndexes, isDatabaseConnected, isDatabaseReady } from '../src/config/database.js';
 import { getLocalDirectory, startMongoReplica } from './mongo-replica.js';
+import { verifyClaimWorkflow } from './verify-claim-workflow.js';
 
 async function freePort() {
   const probe = createServer().listen(0, '127.0.0.1');
@@ -19,11 +20,11 @@ async function freePort() {
   return port;
 }
 
-async function signUp(page) {
+async function signUp(page, displayName = 'Campus Test Student', email = 'browser-check@example.test') {
   await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Create an account', exact: true }).click();
-  await page.getByLabel('Display name').fill('Campus Test Student');
-  await page.getByLabel('Email address').fill('browser-check@example.test');
+  await page.getByLabel('Display name').fill(displayName);
+  await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('Browser test fixture only!');
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await page.getByText('Account created. Sign in to continue.').waitFor();
@@ -49,26 +50,10 @@ async function createReport(page, { kind, title, description, location, category
   return page.url().split('/').at(-1);
 }
 
-const local = await getLocalDirectory();
-const root = await mkdtemp(join(local, 'browser-test-'));
-const screenshots = join(local, 'screenshots');
-let mongo, api, vite, browser;
-
-try {
-  mongo = await startMongoReplica({ dbPath: join(root, 'db'), name: 'findit-browser', database: 'findit_browser' });
-  await connectDatabase(mongo.uri);
-  await Promise.all([initializeAuthIndexes(), initializeItemIndexes()]);
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  api = createApp({ isDatabaseConnected, isDatabaseReady, trustedOrigin: origin, uploadDirectory: join(root, 'uploads') }).listen(0, '127.0.0.1');
-  await once(api, 'listening');
-  vite = await createViteServer({
-    root: fileURLToPath(new URL('../../client/', import.meta.url)),
-    server: { host: '127.0.0.1', strictPort: true, port, proxy: { '/api': `http://127.0.0.1:${api.address().port}` } },
-  });
-  await vite.listen();
-  await mkdir(screenshots, { recursive: true });
-  browser = await chromium.launch({ channel: process.env.FINDIT_BROWSER || 'msedge', headless: true });
+async function verifyReportWorkflow({ browser, origin, screenshots, mongo }) {
+  async function capture(page, name) {
+    if (!process.argv.includes('--no-screenshots')) await page.screenshot({ path: join(screenshots, name), fullPage: true });
+  }
   const page = await browser.newPage({ viewport: { width: 1440, height: 1024 } });
   page.setDefaultTimeout(12_000);
   const pageErrors = [];
@@ -86,7 +71,7 @@ try {
     description: 'An insulated bottle left beside the benches outside the west entrance.',
   });
   assert.ok(await page.getByRole('img', { name: 'Reported item: Green water bottle' }).evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
-  await page.screenshot({ path: join(screenshots, 'wp03-report-detail.png'), fullPage: true });
+  await capture(page, 'wp03-report-detail.png');
   await createReport(page, {
     kind: 'lost', title: 'Canvas tote bag', category: 'bags', location: 'Student Centre',
     description: 'A cream canvas bag with a zipped front pocket, last seen near the café.',
@@ -94,7 +79,7 @@ try {
 
   await page.getByRole('link', { name: 'Browse', exact: true }).click();
   await page.getByRole('link', { name: 'Blue studio notebook', exact: true }).waitFor();
-  await page.screenshot({ path: join(screenshots, 'wp03-browse.png'), fullPage: true });
+  await capture(page, 'wp03-browse.png');
   await page.getByRole('searchbox', { name: 'Search items' }).fill('studio');
   await page.getByLabel('Report type').selectOption('lost');
   await page.getByLabel('Location').fill('MAIN LIBRARY');
@@ -104,11 +89,11 @@ try {
   await page.getByRole('heading', { name: 'Blue studio notebook' }).waitFor();
   await page.getByRole('link', { name: 'My reports', exact: true }).click();
   await page.getByRole('link', { name: 'Blue studio notebook', exact: true }).waitFor();
-  await page.screenshot({ path: join(screenshots, 'wp03-my-reports.png'), fullPage: true });
+  await capture(page, 'wp03-my-reports.png');
   await page.getByRole('link', { name: 'Blue studio notebook', exact: true }).click();
   await page.getByRole('link', { name: 'Edit report' }).click();
   await page.getByLabel('Item title').fill('Blue studio notebook, updated');
-  await page.screenshot({ path: join(screenshots, 'wp03-edit-report.png'), fullPage: true });
+  await capture(page, 'wp03-edit-report.png');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.getByText('Report updated.', { exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Blue studio notebook, updated' }).waitFor();
@@ -131,13 +116,37 @@ try {
   await guest.getByRole('link', { name: 'Green water bottle', exact: true }).waitFor();
   assert.equal(await guest.getByRole('link', { name: 'Blue studio notebook, updated', exact: true }).count(), 0);
   assert.ok(await guest.locator('html').evaluate((root) => root.scrollWidth <= root.clientWidth));
-  await guest.screenshot({ path: join(screenshots, 'wp03-mobile.png'), fullPage: true });
+  await capture(guest, 'wp03-mobile.png');
   await page.getByRole('link', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByText('You are signed out.').waitFor();
   assert.deepEqual(pageErrors, []);
   console.info(`Browser verification passed against MongoDB ${mongo.version}: sign-up, sign-in, session reload, lost/found reporting, image display, search, edit, withdrawal, recovery, guest access and sign-out.`);
-  console.info(`Screenshots saved to ${screenshots}.`);
+}
+
+const local = await getLocalDirectory();
+const root = await mkdtemp(join(local, 'browser-test-'));
+const screenshots = join(local, 'screenshots');
+let mongo, api, vite, browser;
+
+try {
+  mongo = await startMongoReplica({ dbPath: join(root, 'db'), name: 'findit-browser', database: 'findit_browser' });
+  await connectDatabase(mongo.uri);
+  await Promise.all([initializeAuthIndexes(), initializeItemIndexes()]);
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  api = createApp({ isDatabaseConnected, isDatabaseReady, trustedOrigin: origin, uploadDirectory: join(root, 'uploads') }).listen(0, '127.0.0.1');
+  await once(api, 'listening');
+  vite = await createViteServer({
+    root: fileURLToPath(new URL('../../client/', import.meta.url)),
+    server: { host: '127.0.0.1', strictPort: true, port, proxy: { '/api': `http://127.0.0.1:${api.address().port}` } },
+  });
+  await vite.listen();
+  await mkdir(screenshots, { recursive: true });
+  browser = await chromium.launch({ channel: process.env.FINDIT_BROWSER || 'msedge', headless: true });
+  const workflow = process.argv.includes('--claims') ? verifyClaimWorkflow : verifyReportWorkflow;
+  await workflow({ browser, origin, screenshots, mongo, signUp, createReport });
+  if (!process.argv.includes('--no-screenshots')) console.info(`Screenshots saved to ${screenshots}.`);
 } finally {
   try {
     await browser?.close();

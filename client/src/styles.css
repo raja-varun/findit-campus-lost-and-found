@@ -115,13 +115,36 @@ fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
 .account fieldset button { justify-self: start; }
 .account .link-button { margin-top: 0.4rem; }
 
+.workflow-section { margin-top: 1.75rem; }
+.workflow-hint { color: var(--muted); margin: 0.55rem 0 0.8rem; overflow-wrap: anywhere; }
+.match-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.65rem; }
+.score { color: #215843; font-size: 0.86rem; font-weight: 750; }
+.signal-list { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0.3rem 0 0; }
+.signal-list li { font-size: 0.8rem; background: #edf3ed; color: #345549; border-radius: 5px; padding: 0.25rem 0.5rem; }
+.claim-tabs { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1rem 0; }
+.claim-tabs a[aria-current] { background: var(--green); color: #fff; }
+.claim-list { display: grid; gap: 0.75rem; padding: 0; margin: 0; list-style: none; }
+.claim-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.95rem 1.15rem; }
+.claim-row h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.claim-row p { margin: 0.35rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.claim-status { flex: none; }
+.claim-status.pending { background: #fff0d8; color: #754415; }
+.claim-status.accepted { background: #dceee5; color: #235b45; }
+.claim-status.rejected { background: #f9e8e5; color: #822f28; }
+.claim-panel { max-width: 53rem; padding: clamp(1.1rem, 4vw, 2.2rem); }
+.claim-panel h1 { margin-bottom: 0.6rem; }
+.claim-evidence { margin: 1rem 0; background: #f0f5ef; border-radius: 8px; padding: 0.9rem 1rem; }
+.claim-evidence h2 { font-size: 1.2rem; }
+.claim-evidence p { margin: 0.55rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.claim-confirmation .actions { margin-top: 0.7rem; }
+
 @media (max-width: 850px) {
   .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
-  .header-inner { gap: 0.45rem; min-height: 62px; }
+  .header-inner { flex-wrap: wrap; gap: 0.3rem 0.45rem; min-height: 62px; }
   .brand { font-size: 1.24rem; }
   .brand-mark { width: 21px; height: 21px; border-width: 5px; }
   .brand-mark::after { top: 10px; left: 11px; }

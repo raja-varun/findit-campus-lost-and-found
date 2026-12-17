@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Session } from '../models/session.js';
 import { User } from '../models/user.js';
 import { Item } from '../models/item.js';
+import { Claim } from '../models/claim.js';
 
 export async function connectDatabase(uri) {
   await mongoose.connect(uri, {
@@ -18,7 +19,7 @@ export function initializeAuthIndexes() {
 }
 
 export function initializeItemIndexes() {
-  return Item.createIndexes();
+  return Promise.all([Item.createIndexes(), Claim.createIndexes()]);
 }
 
 export function isDatabaseConnected() {
