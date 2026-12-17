@@ -180,3 +180,7 @@ OpenAI Codex helped implement FindIt directly in the project workspace. The corr
 | Testing, debugging, and qualification | Added regression and browser checks, fixed startup and shutdown defects found in clean staging, and qualified the launchers, accessibility checks, build, and release documentation. |
 
 An attempted architecture review in the CodeZero VS Code extension (`frigga.code0`) displayed HTTP 401. The standalone Codex CLI installation and provider discovery were verified separately. The owner reported persistent authentication and Windows sandbox compatibility problems and deferred Code0. No completed development activity or verification is attributed to Code0. [Code0 attempt and deferral record](CODE0_USAGE.md)
+
+## License
+
+The [MIT License](LICENSE) covers FindIt’s original code, documentation, and demo assets to the extent the project holds rights in them. Third-party dependencies retain their own licenses.
