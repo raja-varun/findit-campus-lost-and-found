@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +49,15 @@ const history = async (report) => (await json(await request(`/admin/moderation/h
 const makeClaim = (report, account = claimant) => request(`/items/${report.id}/claims`, { method: 'POST', account, body: { evidence } });
 const accept = (claim) => request(`/claims/${claim.id}/decision`, { method: 'PATCH', account: owner, body: { decision: 'accepted' } });
 const recover = (report) => request(`/items/${report.id}/recover`, { method: 'POST', account: owner });
+
+async function imageFixture() {
+  const body = new FormData();
+  const asset = await readFile(new URL('../demo-assets/bottle.webp', import.meta.url));
+  body.set('image', new Blob([asset], { type: 'image/webp' }), 'fixture.webp');
+  return body;
+}
+
+const uploadImage = (report, body) => request(`/items/${report.id}/image`, { method: 'PUT', account: owner, body });
 
 before(async () => {
   local = await getLocalDirectory();
@@ -150,10 +159,7 @@ test('hides and restores with search filters, statistics, newest-first history a
 test('hiding removes reports, photos and matches publicly while retaining the owner and admin image routes', async () => {
   const report = await item();
   const lost = await item({ kind: 'lost', occurredOn: new Date('2025-12-02') }, claimant);
-  const body = new FormData();
-  const asset = await readFile(new URL('../demo-assets/bottle.webp', import.meta.url));
-  body.set('image', new Blob([asset], { type: 'image/webp' }), 'fixture.webp');
-  await json(await request(`/items/${report.id}/image`, { method: 'PUT', account: owner, body }), 200);
+  await json(await uploadImage(report, await imageFixture()), 200);
   const matchPath = `/items/${lost.id}/matches`;
   assert.ok((await json(await request(matchPath, { account: claimant }), 200)).data.some(({ item }) => item.id === report.id));
   assert.equal((await request(`/items/${report.id}/image`)).status, 200);
@@ -206,6 +212,49 @@ test('concurrent acceptance and hide preserve the report and claim states', asyn
   assert.equal(stored.visibility, 'hidden');
   assert.deepEqual([stored.status, decision.status], acceptance.status === 200 ? ['claim_accepted', 'accepted'] : ['open', 'pending']);
   assert.equal((await history(report)).length, 1);
+});
+
+test('serializes claim submission with hide and preserves claims committed first', async () => {
+  const report = await item();
+  const [submission, hide] = await Promise.all([makeClaim(report), moderate(report, 'hidden')]);
+  await json(hide, 200);
+  assert.ok([201, 404].includes(submission.status));
+  const saved = await Claim.find({ item: report.id }).lean();
+  if (submission.status === 201) {
+    const { data } = await json(submission, 201);
+    assert.deepEqual(saved.map((claim) => [claim._id.toString(), claim.status]), [[data.id, 'pending']]);
+    const { data: privateClaim } = await json(await request(`/claims/${data.id}`, { account: claimant }), 200);
+    assert.equal(privateClaim.evidence, evidence);
+    assert.equal(privateClaim.report, null);
+  } else {
+    await json(submission, 404);
+    assert.deepEqual(saved, []);
+  }
+  await json(await request(`/items/${report.id}`), 404);
+  await json(await makeClaim(report, bystander), 404);
+  assert.deepEqual((await history(report)).map(({ action }) => action), ['hide']);
+});
+
+test('serializes image upload with hide and keeps hidden image access scoped', async () => {
+  const report = await item();
+  const uploads = join(root, 'uploads');
+  await mkdir(uploads, { recursive: true });
+  const originalKeys = await readdir(uploads);
+  const body = await imageFixture();
+  const [upload, hide] = await Promise.all([uploadImage(report, body), moderate(report, 'hidden')]);
+  await json(hide, 200);
+  assert.ok([200, 409].includes(upload.status));
+  await json(upload, upload.status);
+  const stored = await Item.findById(report.id);
+  assert.equal(stored.visibility, 'hidden');
+  assert.equal(Boolean(stored.image), upload.status === 200);
+  assert.deepEqual((await readdir(uploads)).filter((key) => !originalKeys.includes(key)), stored.image ? [stored.image.key] : []);
+  assert.equal((await request(`/items/${report.id}/image`)).status, 404);
+  assert.equal((await request(`/me/items/${report.id}/image`, { account: bystander })).status, 404);
+  const ownerImage = await request(`/me/items/${report.id}/image`, { account: owner });
+  assert.equal(ownerImage.status, stored.image ? 200 : 404);
+  await ownerImage.arrayBuffer();
+  assert.deepEqual((await history(report)).map(({ action }) => action), ['hide']);
 });
 
 test('rolls back visibility if MongoDB refuses the audit record', async () => {

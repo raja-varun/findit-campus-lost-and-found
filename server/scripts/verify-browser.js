@@ -36,7 +36,7 @@ async function signUp(page, displayName = 'Campus Test Student', email = 'browse
   await page.getByRole('heading', { name: 'Your account' }).waitFor();
 }
 
-async function createReport(page, { kind, title, description, location, category, image }) {
+async function createReport(page, { kind, title, description, location, category, image, retryImage = false }) {
   await page.getByRole('link', { name: 'Browse', exact: true }).click();
   await page.getByRole('link', { name: `Report a ${kind} item`, exact: true }).click();
   await page.getByLabel('Item title').fill(title);
@@ -45,10 +45,35 @@ async function createReport(page, { kind, title, description, location, category
   await page.getByLabel('Incident date').fill('2025-11-18');
   await page.getByLabel('Location').fill(location);
   if (image) await page.getByLabel(/Item image/).setInputFiles({ name: 'report-fixture.png', mimeType: 'image/png', buffer: image });
+  if (retryImage) {
+    await page.route('**/api/v1/items/*/image', (route) => route.fulfill({ status: 503,
+      json: { error: { code: 'DATABASE_UNAVAILABLE', message: 'Database is unavailable.' } } }), { times: 1 });
+  }
   await page.getByRole('button', { name: 'Publish report' }).click();
+  let savedReport;
+  if (retryImage) {
+    await page.getByRole('alert').filter({ hasText: 'Report saved. The image change failed.' }).waitFor();
+    savedReport = await page.getByRole('link', { name: /View report/ }).getAttribute('href');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+  }
   await page.getByText('Report published.', { exact: true }).waitFor();
   await page.getByRole('heading', { name: title, exact: true }).waitFor();
+  if (retryImage) assert.equal(new URL(page.url()).hash, savedReport);
   return page.url().split('/').at(-1);
+}
+
+async function checkReportSwitchAndRetry(page, firstId, secondId) {
+  const title = page.getByLabel('Item title');
+  const editReport = (id) => page.evaluate((reportId) => { globalThis.location.hash = `/my-reports/${reportId}/edit`; }, id);
+
+  await editReport(firstId);
+  await title.fill('Unsaved notebook title');
+  await page.route(`**/api/v1/me/items/${secondId}`, (route) => route.abort('failed'), { times: 1 });
+  await editReport(secondId);
+  await page.getByRole('alert').filter({ hasText: 'Could not reach FindIt.' }).waitFor();
+  assert.equal(await title.count(), 0);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  assert.equal(await title.inputValue(), 'Green water bottle');
 }
 
 async function verifyReportWorkflow({ browser, origin, screenshots, mongo }) {
@@ -68,11 +93,12 @@ async function verifyReportWorkflow({ browser, origin, screenshots, mongo }) {
   });
   const photo = await sharp({ create: { width: 640, height: 420, channels: 3, background: '#779b8a' } }).png().toBuffer();
   const foundId = await createReport(page, {
-    kind: 'found', title: 'Green water bottle', category: 'accessories', location: 'Science Block', image: photo,
+    kind: 'found', title: 'Green water bottle', category: 'accessories', location: 'Science Block', image: photo, retryImage: true,
     description: 'An insulated bottle left beside the benches outside the west entrance.',
   });
   assert.ok(await page.getByRole('img', { name: 'Reported item: Green water bottle' }).evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
   await capture(page, 'wp03-report-detail.png');
+  await checkReportSwitchAndRetry(page, lostId, foundId);
   await createReport(page, {
     kind: 'lost', title: 'Canvas tote bag', category: 'bags', location: 'Student Centre',
     description: 'A cream canvas bag with a zipped front pocket, last seen near the café.',
@@ -122,7 +148,7 @@ async function verifyReportWorkflow({ browser, origin, screenshots, mongo }) {
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByText('You are signed out.').waitFor();
   assert.deepEqual(pageErrors, []);
-  console.info(`Browser verification passed against MongoDB ${mongo.version}: sign-up, sign-in, session reload, lost/found reporting, image display, search, edit, withdrawal, recovery, guest access and sign-out.`);
+  console.info(`Browser verification passed against MongoDB ${mongo.version}: sign-up, sign-in, session reload, lost/found reporting, image and report load retries, editor state when switching reports, image display, search, edit, withdrawal, recovery, guest access and sign-out.`);
 }
 
 const local = await getLocalDirectory();

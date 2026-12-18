@@ -61,5 +61,11 @@ export async function decideClaim(claimId, reviewer, decision, reviewNote) {
       }, { session, runValidators: true });
     }
     return claim._id;
+  }).catch((error) => {
+    if (decision === 'accepted' && error.code === 11000 && error.keyPattern?.item === 1
+        && Object.keys(error.keyPattern).length === 1) {
+      throw conflict('This report already has an accepted claim.');
+    }
+    throw error;
   });
 }

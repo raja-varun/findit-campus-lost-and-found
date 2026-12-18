@@ -186,6 +186,19 @@ test('wrong passwords and missing accounts return a generic credentials error', 
   assert.deepEqual(await assertError(wrong, 401, 'INVALID_CREDENTIALS'), await assertError(missing, 401, 'INVALID_CREDENTIALS'));
 });
 
+test('a malformed stored password hash cannot create a session or leak hash data', async (t) => {
+  const api = await startApi(t);
+  const email = 'malformed-hash@example.test';
+  const user = await User.create({ displayName: 'Malformed hash fixture', email, passwordHash: 'scrypt-v1$invalid' });
+  const denied = await login(api, { ...credentials, email });
+
+  assert.equal(denied.headers.get('set-cookie'), null);
+  assert.deepEqual(await assertError(denied, 401, 'INVALID_CREDENTIALS'), {
+    code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.',
+  });
+  assert.equal(await Session.exists({ user: user._id }), null);
+});
+
 test('missing, malformed, unknown, tampered and duplicate session cookies are unauthorized', async (t) => {
   const api = await startApi(t);
   const cookie = cookieFrom(await login(api));
@@ -241,6 +254,7 @@ test('auth mutations reject foreign or missing origins and allow the exact Refer
   await assertError(await api('/auth/register', { method: 'POST', body: {}, headers: { Origin: 'http://127.0.0.1:5174' } }), 403, 'FORBIDDEN');
   await assertError(await api('/auth/login', { method: 'POST', body: credentials, headers: { Origin: undefined } }), 403, 'FORBIDDEN');
   await assertError(await api('/auth/login', { method: 'POST', body: credentials, headers: { Origin: 'null', Referer: `${origin}/` } }), 403, 'FORBIDDEN');
+  await assertError(await api('/auth/login', { method: 'POST', body: credentials, headers: { Origin: undefined, Referer: 'https://outside.example.test/' } }), 403, 'FORBIDDEN');
   await assertError(await api('/auth/login', { method: 'POST', body: credentials, headers: { 'Sec-Fetch-Site': 'cross-site' } }), 403, 'FORBIDDEN');
   const signedIn = await api('/auth/login', { method: 'POST', body: credentials, headers: { Origin: undefined, Referer: `${origin}/account` } });
   const cookie = cookieFrom(signedIn);

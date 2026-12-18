@@ -167,19 +167,19 @@ WP-06 qualification checked keyboard navigation and 390 px reflow. Axe reported 
 - The launcher is for local evaluation. Shared rate limiting, managed image storage, backups, and HTTPS hosting would need a production design. The local rate limiter is per API process, the image store targets a single API instance, and the provisioned database is a loopback replica set.
 - Matching depends on the entered report fields and has no image analysis. Claim review and physical handoff depend on the people involved.
 
-## AI-assisted development
+## AI-Assisted Development Experience
 
-OpenAI Codex helped implement FindIt directly in the project workspace. The corresponding checks were run against the code and a local test environment.
+OpenAI Codex helped plan the MERN architecture and build authentication, report APIs, MongoDB transactions, and React workflows. It also helped debug and qualify the release. Code0 was used during WP-08 for **five completed development reviews**. Each review produced a VS Code response, and its findings were checked against the source and local verification before making changes. [Code0 prompts, findings, and evidence](CODE0_USAGE.md)
 
-| Phase | Codex-assisted work and verification |
+| Code0 review | Independently verified outcome |
 | --- | --- |
-| Architecture and initialization | Defined the workspaces, initial models, authorization contract, and matching rules. Verified package installation, lint, build, and the initial tests. |
-| Authentication and APIs | Implemented registration, login, logout, session and role checks, report lifecycle, uploads, and endpoint validation. Exercised success, failure, and access-control cases in HTTP tests. |
-| MongoDB and transactional workflows | Implemented the local replica-set setup, private claim decisions, and moderation audit writes. Checked real MongoDB persistence, concurrent writes, and rollback behavior. |
-| React frontend | Built report, match, claim, and moderation views and refined responsive layouts and feedback. Checked workflows in a live browser and captured the demo screens. |
-| Testing, debugging, and qualification | Added regression and browser checks, fixed startup and shutdown defects found in clean staging, and qualified the launchers, accessibility checks, build, and release documentation. |
+| Architecture and maintainability | Kept the same-origin boundaries, documented response scopes, and bounded deterministic matching. |
+| Authentication and API security | Confirmed existing session, ownership, origin, and error protections. Added regression coverage for a malformed stored password hash and a foreign Referer. |
+| MongoDB integration and transactions | Reproduced and corrected a duplicate-key response during claim acceptance. The API now returns `409` and preserves transaction rollback. |
+| React frontend and accessibility | Verified report switching and error recovery in Edge. Retrying an image upload uses the already-created report. |
+| Testing and debugging | Corrected the baseline test count and added real MongoDB race coverage for moderation with claim submission and image upload. The assertions allow either valid commit order. |
 
-An attempted architecture review in the CodeZero VS Code extension (`frigga.code0`) displayed HTTP 401. The standalone Codex CLI installation and provider discovery were verified separately. The owner reported persistent authentication and Windows sandbox compatibility problems and deferred Code0. No completed development activity or verification is attributed to Code0. [Code0 attempt and deferral record](CODE0_USAGE.md)
+WP-08 verification passed **53 tests, with 0 failures and 0 skips**, plus lint, the production build, and all three Edge workflows. The [Code0 activity record](CODE0_USAGE.md#wp-08-verification) lists the executed checks.
 
 ## License
 

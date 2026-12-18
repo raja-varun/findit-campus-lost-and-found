@@ -231,6 +231,26 @@ test('rolls back a real database failure during automatic rejection', async () =
   await expectJson(await decide(first, 'accepted'), 200);
 });
 
+test('returns a conflict and rolls back when the accepted-claim index rejects a decision', async () => {
+  const report = await item();
+  const pending = await addClaim(report);
+  // Simulate an inconsistent record from outside the API that still satisfies the unique index.
+  const accepted = await Claim.create({ item: report.id, claimant: rival.id, evidence, status: 'accepted',
+    reviewedBy: reporter.id, reviewedAt: new Date() });
+  const initial = await Item.findById(report.id).select('+claimRevision');
+
+  const response = await decide(pending, 'accepted', reporter, 'Private fixture review note.');
+  const stored = await Item.findById(report.id).select('+claimRevision');
+  assert.equal(stored.status, 'open');
+  assert.equal(stored.acceptedClaim, undefined);
+  assert.equal(stored.claimRevision, initial.claimRevision);
+  assert.equal((await Claim.findById(pending.id)).status, 'pending');
+  assert.equal((await Claim.findById(accepted.id)).status, 'accepted');
+  assert.deepEqual((await expectJson(response, 409)).error, {
+    code: 'CONFLICT', message: 'This report already has an accepted claim.',
+  });
+});
+
 test('serializes report withdrawal with claim submission and preserves independent lost recovery', async () => {
   const report = await item();
   const [submission, withdrawal] = await Promise.all([submit(report), api(`/items/${report.id}`, { method: 'DELETE', account: reporter })]);
